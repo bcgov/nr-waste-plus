@@ -1,4 +1,4 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { act as reactAct, useReducer } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
@@ -546,6 +546,141 @@ describe('ReportingUnitBlockDetailsPage', () => {
 
       expect(mockRefetch).toHaveBeenCalledTimes(1);
       expect(mockBlockRefetch).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('district average volumes summary', () => {
+    const blockDataWithSummaries = {
+      ...defaultBlockData,
+      wasteAssessmentAreaSummary: {
+        primary: { timberMarkId: 'TM-PRIMARY', netWasteAreaHa: null },
+        secondary: [{ timberMarkId: 'TM-SEC', netWasteAreaHa: 1.23 }],
+        totalNetWasteAreaHa: 1.23,
+      },
+      districtAverageVolumesSummary: {
+        rows: [
+          {
+            populationType: 'Dispersed',
+            wasteType: 'Roadside',
+            harvestMethodCode: 'Ground Skid',
+            assessmentMethod: 'Ocular Estimate',
+            wasteLevel: 'Stratum',
+            netWasteAreaHa: 2.5,
+            totalBillableVolumeM3: null,
+            totalCutControlVolumeM3: null,
+          },
+          {
+            populationType: 'Landed',
+            wasteType: 'Roadside',
+            harvestMethodCode: null,
+            assessmentMethod: 'Ocular Estimate',
+            wasteLevel: 'Stratum',
+            netWasteAreaHa: 3,
+            totalBillableVolumeM3: null,
+            totalCutControlVolumeM3: null,
+          },
+        ],
+        totals: { totalBillableVolumeM3: 12, totalCutControlVolumeM3: 34 },
+      },
+    };
+
+    beforeEach(() => {
+      mockBlockQuery({ data: blockDataWithSummaries });
+    });
+
+    it('shouldRenderSuppliedHarvestMethod_andTotals_fromBlockData', async () => {
+      await renderPage();
+
+      // The supplied method resolves through the derived options instead of
+      // rendering as an empty "Select one" dropdown.
+      expect(screen.getByText('Ground Skid')).toBeTruthy();
+      expect(screen.getByText('TM-SEC')).toBeTruthy();
+
+      // Totals pass through exactly as supplied.
+      const volumesCard = screen.getByRole('region', {
+        name: 'District average volumes summary',
+      });
+      expect(within(volumesCard).getByText('12')).toBeTruthy();
+      expect(within(volumesCard).getByText('34')).toBeTruthy();
+    });
+
+    it('shouldApplyHarvestMethodLocally_whenDropdownChanges', async () => {
+      const user = userEvent.setup();
+
+      await renderPage();
+      await user.click(
+        screen.getByRole('combobox', { name: 'Harvest method for Landed, Roadside' }),
+      );
+      await user.click(
+        within(
+          screen.getByRole('listbox', { name: 'Harvest method for Landed, Roadside' }),
+        ).getByText('Ground Skid'),
+      );
+
+      // Once a value is chosen Carbon keeps the combobox role and exposes the
+      // selection through the toggle's title/label.
+      const landedToggle = screen.getByRole('combobox', {
+        name: 'Harvest method for Landed, Roadside',
+      });
+      expect(landedToggle.getAttribute('title')).toBe('Ground Skid');
+      const volumesCard = screen.getByRole('region', {
+        name: 'District average volumes summary',
+      });
+      expect(within(volumesCard).getByText('12')).toBeTruthy();
+      expect(within(volumesCard).getByText('34')).toBeTruthy();
+    });
+
+    it('shouldResetLocalHarvestEdits_whenRouteParamsChange', async () => {
+      const user = userEvent.setup();
+
+      const { unmount } = await renderPage();
+      await user.click(
+        screen.getByRole('combobox', { name: 'Harvest method for Landed, Roadside' }),
+      );
+      await user.click(
+        within(
+          screen.getByRole('listbox', { name: 'Harvest method for Landed, Roadside' }),
+        ).getByText('Ground Skid'),
+      );
+      expect(
+        screen
+          .getByRole('combobox', { name: 'Harvest method for Landed, Roadside' })
+          .getAttribute('title'),
+      ).toBe('Ground Skid');
+
+      // A different block's page mount starts from the supplied rows: no local
+      // edit can leak across blocks.
+      unmount();
+      mockParams = { ruId: '999', blockId: '99' };
+      mockBlockQuery({
+        data: {
+          ...blockDataWithSummaries,
+          districtAverageVolumesSummary: {
+            ...blockDataWithSummaries.districtAverageVolumesSummary,
+            rows: [
+              {
+                populationType: 'Landed',
+                wasteType: 'Roadside',
+                harvestMethodCode: null,
+                assessmentMethod: 'Ocular Estimate',
+                wasteLevel: 'Stratum',
+                netWasteAreaHa: 3,
+                totalBillableVolumeM3: null,
+                totalCutControlVolumeM3: null,
+              },
+            ],
+          },
+        },
+      });
+
+      await renderPage();
+      expect(
+        (
+          screen.getByRole('combobox', {
+            name: 'Harvest method for Landed, Roadside',
+          }) as HTMLInputElement
+        ).value,
+      ).toBe('');
     });
   });
 });
