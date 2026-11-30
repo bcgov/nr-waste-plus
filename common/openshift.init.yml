@@ -45,18 +45,6 @@ parameters:
     displayName: Database Volume Capacity
     required: true
     value: 256Mi
-  - name: COGNITO_CLIENT_ID
-    required: true
-  - name: COGNITO_DOMAIN
-    value: "prod-fam-user-pool-domain"
-  - name: COGNITO_ENVIRONMENT
-    required: true
-  - name: COGNITO_USER_POOL
-    description: Cognito user pool id
-    required: true
-  - name: COGNITO_REGION
-    description: Cognito region information
-    value: "ca-central-1"
   - name: KEYCLOAK_CLIENT_ID
     description: CSS SSO client id
     required: true
@@ -91,8 +79,6 @@ parameters:
   - name: CLIENT_BASE_KEY
     required: true
   - name: VITE_ZONE
-    required: true
-  - name: VITE_FAM_DOMAIN
     required: true
   - name: VITE_BCEID_HELP
     required: true
@@ -138,15 +124,11 @@ objects:
       oracle-host: ${ORACLEDB_HOST}
       oracle-service: ${ORACLEDB_SERVICENAME}
       oracle-secret: ${ORACLEDB_SECRET}
-      cognito-user-pool: ${COGNITO_USER_POOL}
-      cognito-client-id: ${COGNITO_CLIENT_ID}
-      cognito-environment: ${COGNITO_ENVIRONMENT}
       keycloak-client-id: ${KEYCLOAK_CLIENT_ID}
       keycloak-issuer-uri: ${KEYCLOAK_ISSUER_URI}
       spring-profiles-active: "container,${SPRING_PROFILES_ACTIVE}"
       client-base-url: ${CLIENT_BASE_URL}
       client-base-key: ${CLIENT_BASE_KEY}
-      fam-domain: ${VITE_FAM_DOMAIN}
       object-storage-endpoint: ${OBJECT_STORAGE_ENDPOINT}
       object-storage-presigner-endpoint: ${OBJECT_STORAGE_PRESIGNER_ENDPOINT}
       object-storage-access-key: ${OBJECT_STORAGE_ACCESS_KEY}

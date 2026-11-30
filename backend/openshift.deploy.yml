@@ -34,12 +34,6 @@ parameters:
     value: 75m
   - name: MEMORY_REQUEST
     value: 200Mi
-  - name: COGNITO_REGION
-    description: Cognito region to be used
-    value: "ca-central-1"
-  - name: COGNITO_DOMAIN
-    description: Cognito domain to be used
-    value: "lza-prod-fam-user-pool-domain"
   - name: FRONTEND_URL
     description: Frontend URL
     required: true
@@ -139,16 +133,6 @@ objects:
                     secretKeyRef:
                       name: ${NAME}-${ZONE}
                       key: database-user
-                - name: COGNITO_USER_POOL
-                  valueFrom:
-                    secretKeyRef:
-                      name: ${NAME}-${ZONE}
-                      key: cognito-user-pool
-                - name: COGNITO_CLIENT_ID
-                  valueFrom:
-                    secretKeyRef:
-                      name: ${NAME}-${ZONE}
-                      key: cognito-client-id
                 - name: KEYCLOAK_CLIENT_ID
                   valueFrom:
                     secretKeyRef:
@@ -159,10 +143,6 @@ objects:
                     secretKeyRef:
                       name: ${NAME}-${ZONE}
                       key: keycloak-issuer-uri
-                - name: COGNITO_REGION
-                  value: ${COGNITO_REGION}
-                - name: COGNITO_DOMAIN
-                  value: ${COGNITO_DOMAIN}
                 - name: TZ
                   value: America/Vancouver
                 - name: APP_ZONE
