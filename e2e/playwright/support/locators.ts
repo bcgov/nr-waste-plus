@@ -3,6 +3,37 @@ import { expect, type Locator, type Page } from "@playwright/test";
 import { exactTextPattern, textPattern } from "./text.ts";
 
 /**
+ * Icon-only Carbon controls can compute an empty accessible name when the
+ * tooltip supplies the name through `aria-labelledby` (Carbon's `label`
+ * prop) or the description through `aria-describedby` (Carbon's `description`
+ * prop). Cypress traced those back through the tooltip's id.
+ *
+ * @returns The control the tooltip describes, or `null` while no tooltip
+ *   matches.
+ */
+async function tooltipLabelledControl(
+  page: Page,
+  name: string,
+): Promise<Locator | null> {
+  const tooltip = page
+    .locator(".cds--tooltip-content")
+    .filter({ hasText: name })
+    .first();
+  if ((await tooltip.count()) === 0) return null;
+  const id = await tooltip.evaluate(
+    (element) => element.closest("[id]")?.getAttribute("id") ?? null,
+  );
+  if (!id) return null;
+  const quotedId = JSON.stringify(id);
+  const trigger = page.locator(
+    `button[aria-labelledby=${quotedId}], a[aria-labelledby=${quotedId}], ` +
+      `button[aria-describedby=${quotedId}], a[aria-describedby=${quotedId}]`,
+  );
+  if ((await trigger.count()) === 0) return null;
+  return trigger.first();
+}
+
+/**
  * Cypress `findButton` resolves selectors in a fixed order (data-testid,
  * aria-label, button text, submit value, link, tooltip). Playwright's `.or()`
  * merges matches and then picks DOM order, so an ordered `count()` probe is
@@ -35,16 +66,17 @@ export async function button(page: Page, name: string): Promise<Locator> {
     },
   ];
 
-  // Cypress bounded the whole lookup in one `cy.get().should()` up to 20 s.
-  // The header mounts only after the lazy route chunk resolves, so the probe
-  // must wait for any candidate before deciding that the name is absent.
+  // Cypress bounded the whole lookup — the tooltip fallback included — in one
+  // `cy.get().should()` up to 20 s. The header mounts only after the lazy
+  // route chunk resolves, so the probe must wait for any candidate, tooltip
+  // included, before deciding that the name is absent.
   await expect
     .poll(
       async () => {
         for (const candidate of candidates) {
           if ((await candidate.locator.count()) > 0) return true;
         }
-        return false;
+        return (await tooltipLabelledControl(page, name)) !== null;
       },
       { timeout: 20_000, message: `No button or link named "${name}" appeared` },
     )
@@ -54,23 +86,8 @@ export async function button(page: Page, name: string): Promise<Locator> {
     if ((await candidate.locator.count()) > 0) return candidate.locator.first();
   }
 
-  // Icon-only Carbon buttons can compute an empty accessible name when a
-  // tooltip overrides aria-label; Cypress traces those via aria-labelledby.
-  const tooltip = page
-    .locator(".cds--tooltip-content")
-    .filter({ hasText: name })
-    .first();
-  if ((await tooltip.count()) > 0) {
-    const id = await tooltip.evaluate(
-      (element) => element.closest("[id]")?.getAttribute("id") ?? null,
-    );
-    if (id) {
-      const labelledBy = page.locator(
-        `button[aria-labelledby=${JSON.stringify(id)}]`,
-      );
-      if ((await labelledBy.count()) > 0) return labelledBy.first();
-    }
-  }
+  const tooltip = await tooltipLabelledControl(page, name);
+  if (tooltip) return tooltip;
 
   throw new Error(`No button or link named "${name}" was found.`);
 }
