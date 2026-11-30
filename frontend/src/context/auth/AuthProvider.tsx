@@ -43,7 +43,7 @@ const decodeJwtPayload = (token: string | undefined): Record<string, unknown> | 
   try {
     const payloadSegment = token.split('.')[1];
     if (!payloadSegment) return undefined;
-    return JSON.parse(atob(payloadSegment.replace(/-/g, '+').replace(/_/g, '/'))) as Record<
+    return JSON.parse(atob(payloadSegment.replaceAll('-', '+').replaceAll('_', '/'))) as Record<
       string,
       unknown
     >;
@@ -64,7 +64,7 @@ const decodeJwtPayload = (token: string | undefined): Record<string, unknown> | 
 const toAppUser = (user: User | null): FamLoginUser | undefined => {
   if (!user?.access_token && !user?.profile) return undefined;
   const claims = {
-    ...(user.profile ?? {}),
+    ...user.profile,
     ...decodeJwtPayload(user.access_token),
   };
   const parsed = parseToken(claims);
@@ -113,7 +113,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const fallbackTimerRef = useRef<ReturnType<typeof setInterval> | undefined>(undefined);
   const lastEvaluationRef = useRef(0);
   const renewalRetriesRef = useRef(0);
-  const evaluateRef = useRef<(silent: boolean) => Promise<void>>(async () => undefined);
+  const evaluateRef = useRef<(silent: boolean) => Promise<void>>(() => Promise.resolve());
 
   const clearRenewalTimer = useCallback(() => {
     if (renewalTimerRef.current) {

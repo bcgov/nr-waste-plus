@@ -10,7 +10,7 @@ export type AuthContextType = {
   isLoggedIn: boolean;
   isLoading: boolean;
   /** Set to `'renewal-failed'` when a renewal attempt fails; cleared on success. */
-  renewalError?: string | undefined;
+  renewalError?: string;
   login: (provider: IdpProviderType) => void;
   logout: () => void;
   userToken: () => string | undefined;

@@ -176,10 +176,10 @@ const normalizeClientSuffix = (suffix: string): string | undefined => {
  */
 function parsePrivileges(input: string[]): USER_PRIVILEGE_TYPE {
   const result: USER_PRIVILEGE_TYPE = {};
-  const knownRoles = AVAILABLE_ROLES.map((role) => role.toUpperCase());
+  const knownRoles = new Set(AVAILABLE_ROLES.map((role) => role.toUpperCase()));
   for (const item of input) {
     const { roleName, suffix } = splitRoleAssignment(item);
-    if (!knownRoles.includes(roleName as ROLE_TYPE)) continue;
+    if (!knownRoles.has(roleName)) continue;
     const role = roleName as ROLE_TYPE;
     const client = suffix === undefined ? undefined : normalizeClientSuffix(suffix);
     if (client !== undefined && NUMERIC_CLIENT.test(client)) {
