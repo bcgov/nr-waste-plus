@@ -54,6 +54,26 @@ const fakeUser = (overrides: Partial<User> = {}): User =>
     ...overrides,
   }) as unknown as User;
 
+/**
+ * The authority the service must use for the active mode: the local
+ * WireMock realm in mock-auth mode, the configured Keycloak URL otherwise.
+ * Mirrors `buildMockAuthority()` / `resolveAuthority()` in
+ * `src/services/keycloak.ts`.
+ *
+ * @param backendUrl The configured backend URL.
+ * @param keycloakUrl The configured Keycloak realm URL.
+ * @param mockAuth The raw `VITE_MOCK_AUTH` value, if set.
+ * @returns The expected OIDC authority for the active mode.
+ */
+const expectedAuthority = (
+  backendUrl: string,
+  keycloakUrl: string,
+  mockAuth: string | undefined,
+): string =>
+  mockAuth === 'true'
+    ? `http://${backendUrl.replace(/^https?:\/\//, '').replace(':8080', ':8181')}/realms/standard`
+    : keycloakUrl;
+
 describe('keycloak service', () => {
   beforeEach(() => {
     oidcMocks.manager.getUser.mockReset().mockResolvedValue(null);
@@ -82,9 +102,24 @@ describe('keycloak service', () => {
       const { env } = await import('@/env');
       await constructManager();
 
-      expect(oidcMocks.capturedSettings?.authority).toBe(env.VITE_KEYCLOAK_URL);
+      expect(oidcMocks.capturedSettings?.authority).toBe(
+        expectedAuthority(env.VITE_BACKEND_URL, env.VITE_KEYCLOAK_URL, env.VITE_MOCK_AUTH),
+      );
       expect(oidcMocks.capturedSettings?.client_id).toBe(env.VITE_KEYCLOAK_CLIENT_ID);
       expect(oidcMocks.capturedSettings?.response_type).toBe('code');
+    });
+
+    it('points at the local mock realm when mock auth is enabled', async () => {
+      vi.stubEnv('VITE_MOCK_AUTH', 'true');
+      vi.resetModules();
+
+      const { env } = await import('@/env');
+      await constructManager();
+
+      expect(oidcMocks.capturedSettings?.authority).toBe(
+        expectedAuthority(env.VITE_BACKEND_URL, env.VITE_KEYCLOAK_URL, env.VITE_MOCK_AUTH),
+      );
+      expect(oidcMocks.capturedSettings?.authority).toContain('/realms/standard');
     });
 
     it('stores tokens in sessionStorage and keeps silent renew manual', async () => {
