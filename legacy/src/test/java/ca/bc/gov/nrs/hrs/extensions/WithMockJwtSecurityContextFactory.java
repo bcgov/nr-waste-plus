@@ -63,31 +63,6 @@ public class WithMockJwtSecurityContextFactory implements WithSecurityContextFac
   }
 
   /**
-   * Merges the Keycloak-shaped attributes (epic #1506) into the claims map. Attributes left at
-   * their default are omitted so Cognito-only tests keep their original claims.
-   *
-   * @param claims the mutable claims map of the mock token
-   * @param annotation the annotation carrying the Keycloak attribute values
-   */
-  static void putKeycloakClaims(Map<String, Object> claims, WithMockJwt annotation) {
-    if (!annotation.identityProvider().isEmpty()) {
-      claims.put("identity_provider", annotation.identityProvider());
-    }
-    if (!annotation.idirUsername().isEmpty()) {
-      claims.put("idir_username", annotation.idirUsername());
-    }
-    if (!annotation.idirUserGuid().isEmpty()) {
-      claims.put("idir_user_guid", annotation.idirUserGuid());
-    }
-    if (!annotation.azp().isEmpty()) {
-      claims.put("azp", annotation.azp());
-    }
-    if (annotation.clientRoles().length > 0) {
-      claims.put("client_roles", Arrays.asList(annotation.clientRoles()));
-    }
-  }
-
-  /**
    * Builds a mock JWT instance populated from the annotation values.
    *
    * @param value the token subject
@@ -120,6 +95,31 @@ public class WithMockJwtSecurityContextFactory implements WithSecurityContextFac
   }
 
   /**
+   * Merges the Keycloak-shaped attributes (epic #1506) into the claims map. Attributes left at
+   * their default are omitted so Cognito-only tests keep their original claims.
+   *
+   * @param claims the mutable claims map of the mock token
+   * @param annotation the annotation carrying the Keycloak attribute values
+   */
+  static void putKeycloakClaims(Map<String, Object> claims, WithMockJwt annotation) {
+    if (!annotation.identityProvider().isEmpty()) {
+      claims.put("identity_provider", annotation.identityProvider());
+    }
+    if (!annotation.idirUsername().isEmpty()) {
+      claims.put("idir_username", annotation.idirUsername());
+    }
+    if (!annotation.idirUserGuid().isEmpty()) {
+      claims.put("idir_user_guid", annotation.idirUserGuid());
+    }
+    if (!annotation.azp().isEmpty()) {
+      claims.put("azp", annotation.azp());
+    }
+    if (annotation.clientRoles().length > 0) {
+      claims.put("client_roles", Arrays.asList(annotation.clientRoles()));
+    }
+  }
+
+  /**
    * Creates the claims map used by the mock JWT.
    *
    * @param value the token subject
@@ -145,4 +145,4 @@ public class WithMockJwtSecurityContextFactory implements WithSecurityContextFac
     claims.put("email", email);
     return claims;
   }
-}
+}

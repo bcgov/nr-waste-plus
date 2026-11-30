@@ -125,7 +125,8 @@ public class JwtPrincipalUtil {
   }
 
   /**
-   * Retrieves the business ID (BCeID business GUID) from the given JwtAuthenticationToken principal.
+   * Retrieves the business ID (BCeID business GUID) from the given JwtAuthenticationToken
+   * principal.
    *
    * @param principal JwtAuthenticationToken object from which the business ID is to be extracted.
    * @return The business ID, or an empty string if blank.

@@ -18,7 +18,7 @@ import org.springframework.security.oauth2.jwt.Jwt;
  */
 public final class KeycloakJwtFixtures {
 
-  /** Claim that names the identity provider in Keycloak tokens (replaces {@code custom:idp_name}). */
+  /** Claim that names the identity provider in Keycloak tokens. */
   public static final String CLAIM_IDENTITY_PROVIDER = "identity_provider";
 
   /** Claim carrying the IDIR username as issued by the identity provider. */
