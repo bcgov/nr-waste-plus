@@ -31,7 +31,7 @@ class DatabaseAuditorTest {
         jwt(
             Map.of(
                 "sub", "sub-123",
-                "custom:idp_name", "idir",
+                "identity_provider", "idir",
                 "custom:idp_username", "jdoe",
                 "custom:idp_user_id", "jdoe-id"));
     SecurityContextHolder.getContext()

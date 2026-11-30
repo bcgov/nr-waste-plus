@@ -43,7 +43,7 @@ class BlockCalculationServiceTest {
   private BlockCalculationService service;
 
   private final Jwt jwt = Jwt.withTokenValue("token").header("alg", "none").claim(
-      "custom:idp_name", "idir").build();
+      "identity_provider", "idir").build();
 
   @Test
   @DisplayName("Returns empty when no snapshot exists")

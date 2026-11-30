@@ -80,9 +80,12 @@ public class WithMockJwtSecurityContextFactory implements WithSecurityContextFac
     claims.put("sub", value);
     claims.put("client_roles", roles);
     claims.put("identity_provider", idp);
-    claims.put("custom:idp_name", idp);
-    claims.put("custom:idp_username", value);
-    claims.put("custom:idp_display_name", displayName);
+    if ("bceidbusiness".equalsIgnoreCase(idp) || "bceid".equalsIgnoreCase(idp)) {
+      claims.put("bceid_username", value);
+    } else {
+      claims.put("idir_username", value);
+    }
+    claims.put("display_name", displayName);
     claims.put("email", email);
     return claims;
   }

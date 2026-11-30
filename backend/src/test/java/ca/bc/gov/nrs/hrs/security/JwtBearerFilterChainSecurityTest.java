@@ -412,7 +412,7 @@ class JwtBearerFilterChainSecurityTest {
             .expiresAt(expiresAt)
             .claim("client_roles", groups);
     if (idp != null) {
-      claims.claim("custom:idp_name", idp);
+      claims.claim("identity_provider", idp);
     }
     if (clientId != null) {
       claims.claim("client_id", clientId);

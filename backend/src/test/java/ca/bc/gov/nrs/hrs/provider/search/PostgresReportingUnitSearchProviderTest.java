@@ -66,7 +66,7 @@ class PostgresReportingUnitSearchProviderTest {
     Jwt jwt = Jwt.withTokenValue("token")
         .header("alg", "none")
         .subject("test")
-        .claim("custom:idp_name", "idir")
+        .claim("identity_provider", "idir")
         .claim("client_roles", List.of("Viewer_00010002"))
         .build();
     SecurityContextHolder.getContext()
@@ -273,7 +273,7 @@ class PostgresReportingUnitSearchProviderTest {
     Jwt jwt = Jwt.withTokenValue("token")
         .header("alg", "none")
         .subject("test")
-        .claim("custom:idp_name", idp)
+        .claim("identity_provider", idp)
         .claim("client_roles", groups)
         .build();
     SecurityContextHolder.getContext()

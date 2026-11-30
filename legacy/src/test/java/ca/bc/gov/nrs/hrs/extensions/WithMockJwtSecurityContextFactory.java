@@ -139,9 +139,13 @@ public class WithMockJwtSecurityContextFactory implements WithSecurityContextFac
     Map<String, Object> claims = new HashMap<>();
     claims.put("sub", value);
     claims.put("client_roles", roles);
-    claims.put("custom:idp_name", idp);
-    claims.put("custom:idp_username", value);
-    claims.put("custom:idp_display_name", displayName);
+    claims.put("identity_provider", idp);
+    if ("bceidbusiness".equalsIgnoreCase(idp) || "bceid".equalsIgnoreCase(idp)) {
+      claims.put("bceid_username", value);
+    } else {
+      claims.put("idir_username", value);
+    }
+    claims.put("display_name", displayName);
     claims.put("email", email);
     return claims;
   }
