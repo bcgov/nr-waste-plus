@@ -80,9 +80,6 @@ export class QualityReporter implements Reporter {
 
     const markdown = renderQualityMarkdown(summary);
     fs.writeFileSync(path.join(this.outputDir, "summary.md"), markdown);
-
-    const stepSummary = process.env.GITHUB_STEP_SUMMARY;
-    if (stepSummary) fs.appendFileSync(stepSummary, markdown);
   }
 }
 

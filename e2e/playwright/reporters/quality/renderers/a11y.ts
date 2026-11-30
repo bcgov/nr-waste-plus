@@ -1,80 +1,70 @@
-import type { QualitySummary } from "../aggregate.ts";
+import type { A11yEvent } from "../schema.ts";
+import type { ReportModel } from "./model.ts";
+import { escapeCell } from "./model.ts";
 
 interface RuleAggregate {
   id: string;
   impact: string;
   nodes: number;
-  occurrences: number;
+  events: Set<A11yEvent>;
   help: string;
   helpUrl: string;
 }
 
-function aggregateRules(checks: QualitySummary["a11yEvents"]): RuleAggregate[] {
-  const byRule = new Map<string, RuleAggregate>();
+export function renderA11y(model: ReportModel): string {
+  const { summary } = model;
+  if (summary.a11y.violations <= 0) return "";
 
-  for (const check of checks) {
-    for (const violation of check.violations) {
+  const byRule = new Map<string, RuleAggregate>();
+  for (const event of summary.a11yEvents) {
+    for (const violation of event.violations) {
       const id = violation.id || "unknown-rule";
       const impact = violation.impact || "unknown";
       const key = `${id}::${impact}`;
-      const current = byRule.get(key);
+      let current = byRule.get(key);
 
-      if (current) {
-        current.nodes += violation.nodes;
-        current.occurrences += 1;
-      } else {
-        byRule.set(key, {
+      if (!current) {
+        current = {
           id,
           impact,
-          nodes: violation.nodes,
-          occurrences: 1,
+          nodes: 0,
+          events: new Set<A11yEvent>(),
           help: violation.help,
           helpUrl: violation.helpUrl,
-        });
+        };
+        byRule.set(key, current);
       }
+
+      current.nodes += violation.nodes;
+      current.events.add(event);
     }
   }
 
-  return [...byRule.values()]
+  const rows = [...byRule.values()]
     .sort(
       (left, right) =>
-        right.nodes - left.nodes || right.occurrences - left.occurrences,
+        right.nodes - left.nodes ||
+        right.events.size - left.events.size ||
+        left.id.localeCompare(right.id),
     )
     .slice(0, 10);
-}
 
-export function renderA11y(data: QualitySummary): string {
-  if (data.a11yEvents.length === 0) {
-    return "## Accessibility checks\n\nNo checks recorded";
-  }
-
-  const violationsCount = data.a11yEvents.reduce(
-    (sum, check) => sum + check.violationCount,
-    0,
-  );
-  const topViolations = aggregateRules(data.a11yEvents);
   const lines = [
-    "## Accessibility checks",
+    "## Accessibility violations",
     "",
-    `- Checks executed: ${data.a11yEvents.length}`,
-    `- Total violations: ${violationsCount}`,
-    "",
+    "| Rule | Impact | Nodes | Checks | Reference |",
+    "| --- | --- | --- | --- | --- |",
   ];
 
-  if (violationsCount > 0) {
-    lines.push("### Accessibility test errors", "");
+  for (const row of rows) {
+    const reference = row.helpUrl
+      ? `[Guidance](${row.helpUrl})`
+      : row.help || "—";
+    lines.push(
+      `| ${escapeCell(row.id)} | ${escapeCell(row.impact)} | ${row.nodes} | ${row.events.size} | ${escapeCell(reference)} |`,
+    );
   }
 
-  if (topViolations.length > 0) {
-    lines.push("## Top accessibility violations", "");
-    for (const violation of topViolations) {
-      lines.push(
-        `- **${violation.id}** (${violation.impact}) - ${violation.nodes} impacted node(s) across ${violation.occurrences} check(s)`,
-      );
-      if (violation.help) lines.push(`  - ${violation.help}`);
-      if (violation.helpUrl) lines.push(`  - ${violation.helpUrl}`);
-    }
-  }
-
-  return lines.join("\n").trimEnd();
+  if (byRule.size > 10) lines.push("| … | | | | |");
+  return lines.join("\n");
 }

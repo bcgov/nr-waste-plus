@@ -1,18 +1,10 @@
-import type { QualitySummary } from "../aggregate.ts";
 import type { LighthouseEvent } from "../schema.ts";
-
-type LighthouseOptions = LighthouseEvent["lighthouseOptions"];
-type ScreenEmulation = NonNullable<LighthouseOptions["screenEmulation"]>;
-type ConfigSettings = LighthouseEvent["lighthouseConfigSettings"];
-
-interface LighthouseReport {
-  url: string;
-  lighthouseOptions: LighthouseOptions | null;
-  lighthouseConfigSettings: ConfigSettings | null;
-  categories: LighthouseEvent[];
-  metrics: LighthouseEvent[];
-  failuresByScenario: Map<string, LighthouseEvent[]>;
-}
+import type {
+  LighthouseGroup,
+  LighthouseMeasurement,
+  ReportModel,
+} from "./model.ts";
+import { escapeCell } from "./model.ts";
 
 export function formatTiming(value: number | null | undefined): string {
   if (value == null) return "N/A";
@@ -20,200 +12,180 @@ export function formatTiming(value: number | null | undefined): string {
   return `${(value / 1000).toFixed(2)}s`;
 }
 
-export function formatLighthouseProfile(options: LighthouseOptions | null): string {
-  if (!options) return "unknown";
+export function normalizeLighthousePath(event: LighthouseEvent): string {
+  const raw = event.finalUrl || event.url || "";
+  let target = raw;
 
-  const formFactor = options.formFactor || "unknown";
-  const screen = options.screenEmulation;
-
-  if (!screen) return `${formFactor} (screen emulation: not provided)`;
-
-  return `${formFactor} (${screen.width ?? "?"}x${screen.height ?? "?"}, dpr ${screen.deviceScaleFactor ?? "?"})`;
-}
-
-export function formatScreenEmulation(screen: ScreenEmulation | null | undefined): string {
-  if (!screen) return "not provided";
-
-  return [
-    `mobile=${String(screen.mobile)}`,
-    `width=${screen.width ?? "?"}`,
-    `height=${screen.height ?? "?"}`,
-    `dpr=${screen.deviceScaleFactor ?? "?"}`,
-    `disabled=${String(screen.disabled)}`,
-  ].join(", ");
-}
-
-export function formatConfigSettingsSummary(settings: ConfigSettings | null): string {
-  if (!settings || typeof settings !== "object") return "unknown";
-
-  const screen = settings.screenEmulation as ScreenEmulation | undefined;
-  const screenSummary = screen
-    ? `mobile=${String(screen.mobile)}, ${screen.width ?? "?"}x${screen.height ?? "?"}, dpr=${screen.deviceScaleFactor ?? "?"}`
-    : "not provided";
-
-  return [
-    `emulatedFormFactor=${settings.emulatedFormFactor ?? "unknown"}`,
-    `throttlingMethod=${settings.throttlingMethod ?? "unknown"}`,
-    `screenEmulation=${screenSummary}`,
-  ].join("; ");
-}
-
-export function normalizeUrl(url: string): string {
   try {
-    const parsed = new URL(url);
-    parsed.hash = "";
-    parsed.search = "";
-    if (parsed.pathname !== "/" && parsed.pathname.endsWith("/")) {
-      parsed.pathname = parsed.pathname.slice(0, -1);
-    }
-    return parsed.toString();
+    const parsed = new URL(raw);
+    target = parsed.hash ? parsed.hash.slice(1) : parsed.pathname;
   } catch {
-    return url;
+    // A redacted pathname may not be a full URL; use it as given.
   }
+
+  const path = target.split("?")[0].replace(/\/+$/, "");
+  if (!path) return "/";
+  return path.startsWith("/") ? path : `/${path}`;
 }
 
-export function serializeLighthouseOptions(options: LighthouseOptions | null): string {
-  if (!options) return "unknown";
-
-  const formFactor = options.formFactor || "unknown";
-  const screen = options.screenEmulation;
-
-  if (!screen) return `${formFactor}|no-screen-emulation`;
+export function formatLighthouseProfile(event: LighthouseEvent): string {
+  const options = event.lighthouseOptions;
+  const screen = options?.screenEmulation;
+  const settings = event.lighthouseConfigSettings;
+  const method =
+    typeof settings?.throttlingMethod === "string" && settings.throttlingMethod
+      ? settings.throttlingMethod
+      : "—";
 
   return [
-    formFactor,
-    `mobile:${String(screen.mobile)}`,
-    `width:${screen.width ?? "na"}`,
-    `height:${screen.height ?? "na"}`,
-    `dpr:${screen.deviceScaleFactor ?? "na"}`,
-    `disabled:${String(screen.disabled)}`,
-  ].join("|");
+    options?.formFactor ?? "—",
+    `${screen?.width ?? "—"}x${screen?.height ?? "—"}`,
+    `dpr ${screen?.deviceScaleFactor ?? "—"}`,
+    `(${method})`,
+  ].join(" ");
 }
 
-export function serializeConfigSettings(settings: ConfigSettings | null): string {
-  if (!settings || typeof settings !== "object") return "unknown";
+function groupKey(event: LighthouseEvent): string {
+  return [
+    normalizeLighthousePath(event),
+    event.scenario,
+    formatLighthouseProfile(event),
+  ].join("\u0000");
+}
 
-  return JSON.stringify({
-    emulatedFormFactor: settings.emulatedFormFactor ?? "unknown",
-    throttlingMethod: settings.throttlingMethod ?? "unknown",
-    screenEmulation: settings.screenEmulation ?? null,
+function measurementKey(event: LighthouseEvent): string {
+  return [
+    event.type,
+    event.id,
+    event.name,
+    event.comparison,
+    event.threshold,
+    event.severity,
+    event.taxonomy,
+  ].join("\u0000");
+}
+
+function isLater(candidate: LighthouseEvent, current: LighthouseEvent): boolean {
+  if (candidate.attempt !== current.attempt) {
+    return candidate.attempt > current.attempt;
+  }
+  if (candidate.recordedAt !== current.recordedAt) {
+    return candidate.recordedAt > current.recordedAt;
+  }
+  return true;
+}
+
+function toMeasurement(event: LighthouseEvent): LighthouseMeasurement {
+  const isCategory = event.type === "category";
+  return {
+    name: event.name,
+    value: isCategory ? event.value.toFixed(2) : formatTiming(event.value),
+    threshold: isCategory
+      ? event.threshold.toFixed(2)
+      : formatTiming(event.threshold),
+    result: event.passed ? "PASS" : isCategory ? "FAIL" : "WARN",
+    isCategory,
+  };
+}
+
+export function selectLighthouseGroups(
+  events: readonly LighthouseEvent[],
+): LighthouseGroup[] {
+  const latestByGroup = new Map<string, Map<string, LighthouseEvent>>();
+
+  events.forEach((event) => {
+    const group = groupKey(event);
+    const measurement = measurementKey(event);
+    let measurements = latestByGroup.get(group);
+
+    if (!measurements) {
+      measurements = new Map<string, LighthouseEvent>();
+      latestByGroup.set(group, measurements);
+    }
+
+    const current = measurements.get(measurement);
+    if (!current || isLater(event, current)) {
+      measurements.set(measurement, event);
+    }
   });
-}
 
-function pickOptions(events: readonly LighthouseEvent[]): LighthouseOptions | null {
-  for (const event of events) {
-    if (event.lighthouseOptions) return event.lighthouseOptions;
+  const groups: LighthouseGroup[] = [];
+  for (const measurements of latestByGroup.values()) {
+    const first = measurements.values().next().value as LighthouseEvent;
+    const rows = [...measurements.values()]
+      .map(toMeasurement)
+      .sort(
+        (left, right) =>
+          Number(right.isCategory) - Number(left.isCategory) ||
+          left.name.localeCompare(right.name),
+      );
+    const status = rows.some((row) => row.isCategory && row.result === "FAIL")
+      ? "FAIL"
+      : rows.some((row) => !row.isCategory && row.result === "WARN")
+        ? "WARN"
+        : "PASS";
+
+    groups.push({
+      path: normalizeLighthousePath(first),
+      scenario: first.scenario,
+      profile: formatLighthouseProfile(first),
+      status,
+      measurements: rows,
+    });
   }
-  return null;
+
+  const rank: Record<LighthouseGroup["status"], number> = {
+    FAIL: 0,
+    WARN: 1,
+    PASS: 2,
+  };
+  return groups.sort(
+    (left, right) =>
+      rank[left.status] - rank[right.status] ||
+      left.path.localeCompare(right.path) ||
+      left.scenario.localeCompare(right.scenario),
+  );
 }
 
-function pickConfigSettings(events: readonly LighthouseEvent[]): ConfigSettings | null {
-  for (const event of events) {
-    if (event.lighthouseConfigSettings) return event.lighthouseConfigSettings;
-  }
-  return null;
-}
+export function countLighthouseResults(groups: readonly LighthouseGroup[]): {
+  categories: number;
+  metrics: number;
+} {
+  let categories = 0;
+  let metrics = 0;
 
-function buildReports(events: readonly LighthouseEvent[]): LighthouseReport[] {
-  const latestByKey = new Map<string, LighthouseEvent>();
-  for (const event of events) {
-    const key = [
-      event.type,
-      event.id,
-      event.url,
-      event.scenario,
-      event.threshold ?? "none",
-      event.comparison ?? "none",
-      serializeLighthouseOptions(event.lighthouseOptions),
-      serializeConfigSettings(event.lighthouseConfigSettings),
-    ].join("|");
-    const existing = latestByKey.get(key);
-    if (!existing || event.attempt >= existing.attempt) {
-      latestByKey.set(key, event);
+  for (const group of groups) {
+    for (const measurement of group.measurements) {
+      if (measurement.isCategory && measurement.result === "FAIL") {
+        categories += 1;
+      }
+      if (!measurement.isCategory && measurement.result === "WARN") {
+        metrics += 1;
+      }
     }
   }
 
-  const grouped = new Map<string, LighthouseEvent[]>();
-  for (const event of latestByKey.values()) {
-    const key = [
-      normalizeUrl(event.url),
-      serializeLighthouseOptions(event.lighthouseOptions),
-      serializeConfigSettings(event.lighthouseConfigSettings),
-    ].join("::");
-    const group = grouped.get(key) ?? [];
-    group.push(event);
-    grouped.set(key, group);
-  }
-
-  return [...grouped.values()].map((urlEvents) => {
-    const failuresByScenario = new Map<string, LighthouseEvent[]>();
-    for (const event of urlEvents) {
-      if (event.passed) continue;
-      const group = failuresByScenario.get(event.scenario) ?? [];
-      group.push(event);
-      failuresByScenario.set(event.scenario, group);
-    }
-
-    return {
-      url: normalizeUrl(urlEvents[0].url),
-      lighthouseOptions: pickOptions(urlEvents),
-      lighthouseConfigSettings: pickConfigSettings(urlEvents),
-      categories: urlEvents.filter((event) => event.type === "category"),
-      metrics: urlEvents.filter((event) => event.type === "metric"),
-      failuresByScenario,
-    };
-  });
+  return { categories, metrics };
 }
 
-function renderReport(report: LighthouseReport): string {
-  const lines = [
-    `### Path ${report.url}`,
-    `- Profile: ${formatLighthouseProfile(report.lighthouseOptions)}`,
-    `- Form Factor: ${report.lighthouseOptions?.formFactor || "unknown"}`,
-    `- Screen Emulation: ${formatScreenEmulation(report.lighthouseOptions?.screenEmulation)}`,
-    `- Effective Config: ${formatConfigSettingsSummary(report.lighthouseConfigSettings)}`,
-    "",
-    "| Category | Metric | Value | Threshold | Result | Severity | Taxonomy |",
-    "| -------- | ------ | --------- | ------- | -------- | -------- | -------- |",
-  ];
+export function renderLighthouse(model: ReportModel): string {
+  if (model.summary.lighthouseEvents.length === 0) return "";
 
-  for (const category of report.categories) {
+  const lines = ["## Lighthouse checks"];
+  for (const group of model.lighthouseGroups) {
     lines.push(
-      `| ${category.name} | - | ${category.value} | ${category.comparison} ${category.threshold} | ${category.passed ? "✅ PASS" : "❌ FAIL"} | ${category.severity} | baseline |`,
+      "",
+      `### ${group.path} — ${group.scenario} — ${group.profile}`,
+      "",
+      "| Check | Value | Threshold | Result |",
+      "| --- | --- | --- | --- |",
     );
-  }
-
-  for (const metric of report.metrics) {
-    lines.push(
-      `| - | ${metric.name} | ${formatTiming(metric.value)} | ${metric.comparison} ${formatTiming(metric.threshold)} | ${metric.passed ? "✅ PASS" : "❌ FAIL"} | ${metric.severity} | ${metric.taxonomy} |`,
-    );
-  }
-
-  lines.push("");
-
-  for (const [scenario, failures] of report.failuresByScenario) {
-    lines.push(`#### Failures in ${scenario}`, "");
-    lines.push("| Type | Name | Value | Threshold | Severity |");
-    lines.push("| ---- | ----- | ----- | --------- | -------- |");
-    for (const failure of failures) {
+    for (const measurement of group.measurements) {
       lines.push(
-        `| ${failure.type} | ${failure.name} | ${formatTiming(failure.value)} | ${failure.comparison} ${formatTiming(failure.threshold)} | ${failure.severity} |`,
+        `| ${escapeCell(measurement.name)} | ${measurement.value} | ${measurement.threshold} | ${measurement.result} |`,
       );
     }
-    lines.push("");
   }
 
   return lines.join("\n");
-}
-
-export function renderLighthouse(data: QualitySummary): string {
-  if (data.lighthouseEvents.length === 0) {
-    return "## Lighthouse Quality Report\n\nNo checks recorded";
-  }
-
-  let markdown = "## Lighthouse Quality Report\n\n";
-  for (const report of buildReports(data.lighthouseEvents)) {
-    markdown += `${renderReport(report)}\n---\n\n`;
-  }
-  return markdown.slice(0, -1);
 }

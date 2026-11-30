@@ -1,79 +1,59 @@
-# Test Summary
+# Quality summary
 
-**Generated At:** 2026-11-26T12:00:00.000Z
+**VERDICT: FAIL** — 1 failed test, 2 accessibility violations, 1 UI/UX violation, 1 Lighthouse category, 1 flaky test, 1 skipped test, 2 Lighthouse timing metrics.
 
 | Metric | Value |
 | --- | ---: |
-| Total tests | 5 |
+| Tests | 5 |
 | Passed | 2 |
 | Failed | 1 |
+| Flaky | 1 |
 | Skipped | 1 |
-| Flaky (passed after retry) | 1 |
 | Duration | 1m 5s |
 
-## Accessibility checks
+Generated at: 2026-11-26 12:00 UTC
 
-- Checks executed: 1
-- Total violations: 2
+## Failed tests
 
-### Accessibility test errors
+| Test | File | Duration (ms) | Error |
+| --- | --- | --- | --- |
+| search.feature > finds a record | e2e/search.feature | 3210 ms | locator.resolve: expected visible \| timeout |
 
-## Top accessibility violations
+## Accessibility violations
 
-- **color-contrast** (serious) - 4 impacted node(s) across 1 check(s)
-  - Elements must have sufficient color contrast
-  - https://dequeuniversity.com/rules/axe/4.10/color-contrast
-- **image-alt** (critical) - 2 impacted node(s) across 1 check(s)
-  - Images must have alternate text
-  - https://dequeuniversity.com/rules/axe/4.10/image-alt
+| Rule | Impact | Nodes | Checks | Reference |
+| --- | --- | --- | --- | --- |
+| color-contrast | serious | 4 | 1 | [Guidance](https://dequeuniversity.com/rules/axe/4.10/color-contrast) |
+| image-alt | critical | 2 | 1 | Images must have alternate text |
 
-## Lighthouse Quality Report
+## UI/UX violations
 
-### Path https://example.gov.bc.ca/
-- Profile: mobile (412x823, dpr 1.75)
-- Form Factor: mobile
-- Screen Emulation: mobile=true, width=412, height=823, dpr=1.75, disabled=false
-- Effective Config: emulatedFormFactor=mobile; throttlingMethod=simulate; screenEmulation=mobile=true, 412x823, dpr=1.75
+| Check | Element | Expected | Actual | Result |
+| --- | --- | --- | --- | --- |
+| spacing / margin (major) | header (#root header) | 1rem | 2rem | FAIL |
 
-| Category | Metric | Value | Threshold | Result | Severity | Taxonomy |
-| -------- | ------ | --------- | ------- | -------- | -------- | -------- |
-| Performance | - | 0.92 | >= 0.9 | ✅ PASS | major | baseline |
-| - | LCP | 2.10s | <= 2.50s | ✅ PASS | info | web-vitals |
-| - | CLS | 200ms | <= 100ms | ❌ FAIL | major | web-vitals |
+## Lighthouse checks
 
-#### Failures in audits the home page
+### /home — audits the home page — mobile 412x823 dpr 1.75 (simulate)
 
-| Type | Name | Value | Threshold | Severity |
-| ---- | ----- | ----- | --------- | -------- |
-| metric | CLS | 200ms | <= 100ms | major |
+| Check | Value | Threshold | Result |
+| --- | --- | --- | --- |
+| Performance | 0.85 | 0.90 | FAIL |
+| CLS | 200ms | 100ms | WARN |
+| LCP | 3.00s | 2.50s | WARN |
 
----
+### /home — audits the dashboard — mobile 412x823 dpr 1.75 (simulate)
 
+| Check | Value | Threshold | Result |
+| --- | --- | --- | --- |
+| Performance | 0.94 | 0.90 | PASS |
+| LCP | 1.70s | 2.50s | PASS |
 
-## UI/UX Report Summary
+## Gate status
 
-Checks executed: 2 | Total violations: 1
-
-### 📊 Summary Totals
-
-| Category | Count |
-| ---------- | ------- |
-| ✔️ Checks Passed | 1 |
-| ❌ Violations | 1 |
-| 🔥 Major | 1 |
-| ⚠️ Minor | 0 |
-| ℹ️ Info | 0 |
-
-#### 🎯 Scenario: **the theme can be toggled**
-
-| Status | Severity | Taxonomy | Property | Expected | Actual | Element |
-| ------ | ---------- | ---------- | ---------- | ---------- | -------- | --------- |
-| ✔️ Passed | minor | color | background-color | rgb(255, 255, 255) | rgb(255, 255, 255) | body:body |
-| ❌ Violation | major | spacing | margin | 1rem | 2rem | header:#root header |
-
----
-
-## Other failed tests
-
-- **search.feature > finds a record** (cypress/cypress/e2e/search.feature) - 3210ms
-  - locator.resolve: expected visible
+| Gate | Result | Detail |
+| --- | --- | --- |
+| Tests | FAIL | 2 passed, 1 flaky, 1 skipped |
+| Accessibility | FAIL | 2 violations across 1 check |
+| UI/UX | FAIL | 1 violation across 1 check |
+| Lighthouse | FAIL | 4 passed, 4 failed |

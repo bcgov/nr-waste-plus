@@ -1,24 +1,23 @@
-# Test Summary
+# Quality summary
 
-**Generated At:** 2026-11-26T12:00:00.000Z
+**VERDICT: NOT RUN** — no gates ran.
 
 | Metric | Value |
 | --- | ---: |
-| Total tests | 0 |
+| Tests | 0 |
 | Passed | 0 |
 | Failed | 0 |
+| Flaky | 0 |
 | Skipped | 0 |
-| Flaky (passed after retry) | 0 |
-| Duration | 0m 0s |
+| Duration | 0s |
 
-## Accessibility checks
+Generated at: 2026-11-26 12:00 UTC
 
-No checks recorded
+## Gate status
 
-## Lighthouse Quality Report
-
-No checks recorded
-
-## UI/UX Report Summary
-
-No checks recorded
+| Gate | Result | Detail |
+| --- | --- | --- |
+| Tests | NOT RUN | 0 passed, 0 flaky, 0 skipped |
+| Accessibility | NOT RUN | 0 violations across 0 checks |
+| UI/UX | NOT RUN | 0 violations across 0 checks |
+| Lighthouse | NOT RUN | 0 passed, 0 failed |

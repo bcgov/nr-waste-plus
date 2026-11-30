@@ -117,6 +117,14 @@ jobs:
           bceid_password: ${{ secrets.BCEID_UAT_PASSWORD2 }}
         run: npx bddgen && npx playwright test
 
+      - name: Append quality summary
+        if: always()
+        working-directory: e2e
+        run: |
+          if [ -f reports/quality/summary.md ]; then
+            cat reports/quality/summary.md >> "$GITHUB_STEP_SUMMARY"
+          fi
+
       - name: Scan artifacts for leaked secrets
         if: always()
         working-directory: e2e

@@ -1,60 +1,44 @@
-import type { QualitySummary } from "../aggregate.ts";
-import type { UiuxEvent } from "../schema.ts";
+import type { ReportModel } from "./model.ts";
+import { escapeCell } from "./model.ts";
 
-function groupBy<T>(events: readonly T[], keyOf: (event: T) => string): Map<string, T[]> {
-  const groups = new Map<string, T[]>();
-  for (const event of events) {
-    const key = keyOf(event);
-    const group = groups.get(key) ?? [];
-    group.push(event);
-    groups.set(key, group);
-  }
-  return groups;
-}
+const SEVERITY_RANK: Record<string, number> = {
+  critical: 0,
+  major: 1,
+  minor: 2,
+  info: 3,
+};
 
-function row(violation: boolean, event: UiuxEvent): string {
-  const status = violation ? "❌ Violation" : "✔️ Passed";
-  return `| ${status} | ${event.severity ?? ""} | ${event.taxonomy} | ${event.property} | ${event.expected} | ${event.actual} | ${event.element}:${event.selector ?? ""} |\n`;
-}
+export function renderUiux(model: ReportModel): string {
+  const { summary } = model;
+  if (summary.uiux.violations <= 0) return "";
 
-export function renderUiux(data: QualitySummary): string {
-  const events = data.uiuxEvents;
-  if (events.length === 0) {
-    return "## UI/UX Report Summary\n\nNo checks recorded";
-  }
+  const violations = summary.uiuxEvents
+    .filter((event) => event.event === "violation")
+    .sort(
+      (left, right) =>
+        (SEVERITY_RANK[left.severity ?? "info"] ?? 4) -
+          (SEVERITY_RANK[right.severity ?? "info"] ?? 4) ||
+        left.feature.localeCompare(right.feature) ||
+        left.scenario.localeCompare(right.scenario) ||
+        left.property.localeCompare(right.property),
+    );
 
   const lines = [
-    "## UI/UX Report Summary",
+    "## UI/UX violations",
     "",
-    `Checks executed: ${events.length} | Total violations: ${events.filter((event) => event.event === "violation").length}`,
-    "",
-    "### 📊 Summary Totals",
-    "",
-    "| Category | Count |",
-    "| ---------- | ------- |",
-    `| ✔️ Checks Passed | ${data.uiux.checks} |`,
-    `| ❌ Violations | ${data.uiux.violations} |`,
-    `| 🔥 Major | ${data.uiux.major} |`,
-    `| ⚠️ Minor | ${data.uiux.minor} |`,
-    `| ℹ️ Info | ${data.uiux.info} |`,
+    "| Check | Element | Expected | Actual | Result |",
+    "| --- | --- | --- | --- | --- |",
   ];
 
-  for (const [, featureEvents] of groupBy(events, (event) => event.feature)) {
-    for (const [, scenarioEvents] of groupBy(
-      featureEvents,
-      (event) => event.scenario,
-    )) {
-      lines.push("", `#### 🎯 Scenario: **${scenarioEvents[0].scenario}**`, "");
-      lines.push("| Status | Severity | Taxonomy | Property | Expected | Actual | Element |");
-      lines.push("| ------ | ---------- | ---------- | ---------- | ---------- | -------- | --------- |");
-      for (const event of scenarioEvents.filter((e) => e.event === "check")) {
-        lines.push(row(false, event).replace(/\n$/, ""));
-      }
-      for (const event of scenarioEvents.filter((e) => e.event === "violation")) {
-        lines.push(row(true, event).replace(/\n$/, ""));
-      }
-      lines.push("", "---");
-    }
+  for (const event of violations) {
+    const check = `${event.taxonomy} / ${event.property} (${event.severity ?? "—"})`;
+    const element = event.selector
+      ? `${event.element} (${event.selector})`
+      : event.element;
+    const expected = event.expected === null ? "—" : event.expected;
+    lines.push(
+      `| ${escapeCell(check)} | ${escapeCell(element)} | ${escapeCell(expected)} | ${escapeCell(event.actual)} | FAIL |`,
+    );
   }
 
   return lines.join("\n");

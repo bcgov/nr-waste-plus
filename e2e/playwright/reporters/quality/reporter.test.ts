@@ -99,7 +99,7 @@ test("onTestEnd routes an attached event into its kind file", () => {
   fs.rmSync(outputDir, { recursive: true, force: true });
 });
 
-test("onEnd appends the same markdown to GITHUB_STEP_SUMMARY when set", () => {
+test("onEnd never appends to GITHUB_STEP_SUMMARY, even when it is set", () => {
   const outputDir = tempOutputDir();
   const stepSummary = path.join(outputDir, "step-summary.md");
   const previous = process.env.GITHUB_STEP_SUMMARY;
@@ -110,8 +110,8 @@ test("onEnd appends the same markdown to GITHUB_STEP_SUMMARY when set", () => {
     reporter.onBegin();
     reporter.onEnd();
 
-    const markdown = fs.readFileSync(path.join(outputDir, "summary.md"), "utf8");
-    assert.equal(fs.readFileSync(stepSummary, "utf8"), markdown);
+    assert.equal(fs.existsSync(stepSummary), false);
+    assert.ok(fs.existsSync(path.join(outputDir, "summary.md")));
   } finally {
     if (previous === undefined) delete process.env.GITHUB_STEP_SUMMARY;
     else process.env.GITHUB_STEP_SUMMARY = previous;
@@ -143,12 +143,11 @@ test("failed tests render their title, file, duration and error", () => {
   reporter.onEnd();
 
   const markdown = fs.readFileSync(path.join(outputDir, "summary.md"), "utf8");
-  assert.match(markdown, /## Other failed tests/);
+  assert.match(markdown, /^## Failed tests$/m);
   assert.match(
     markdown,
-    /- \*\*search\.feature > finds a record\*\* \(cypress\/cypress\/e2e\/search\.feature\) - 3210ms/,
+    /^\| search\.feature > finds a record \| e2e\/search\.feature \| 3210 ms \| locator\.resolve: expected visible \|$/m,
   );
-  assert.match(markdown, / {2}- locator\.resolve: expected visible/);
 
   fs.rmSync(outputDir, { recursive: true, force: true });
 });
@@ -204,10 +203,11 @@ test("a run with quality attachments writes every summary section", () => {
 
   const markdown = fs.readFileSync(path.join(outputDir, "summary.md"), "utf8");
   for (const heading of [
-    "# Test Summary",
-    "## Accessibility checks",
-    "## Lighthouse Quality Report",
-    "## UI/UX Report Summary",
+    "# Quality summary",
+    "## Accessibility violations",
+    "## UI/UX violations",
+    "## Lighthouse checks",
+    "## Gate status",
   ]) {
     assert.ok(markdown.includes(heading), `${heading} is missing`);
   }

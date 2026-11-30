@@ -154,3 +154,47 @@ test("summarise buckets quality events by kind", () => {
   assert.equal(summary.uiux.major, 1);
   assert.equal(summary.lighthouse.passed, 1);
 });
+
+test("summarise counts each outcome once and keeps failed test details", () => {
+  const failed: SummarisableTest = {
+    title: "search.feature > finds a record",
+    status: "failed",
+    outcome: "unexpected",
+    durationMs: 3210,
+    file: "/tmp/e2e/search.feature",
+    error: "expected visible",
+    events: [],
+  };
+  const flaky: SummarisableTest = {
+    title: "retried and passed",
+    status: "passed",
+    outcome: "flaky",
+    durationMs: 250,
+    events: [],
+  };
+  const skipped: SummarisableTest = {
+    title: "not run",
+    status: "skipped",
+    outcome: "skipped",
+    durationMs: 0,
+    events: [],
+  };
+
+  const summary = summarise([failed, flaky, skipped], "2026-11-26T12:00:00.000Z");
+
+  assert.equal(summary.totals.total, 3);
+  assert.equal(summary.totals.passed, 0);
+  assert.equal(summary.totals.failed, 1);
+  assert.equal(summary.totals.flaky, 1);
+  assert.equal(summary.totals.skipped, 1);
+  assert.equal(summary.generatedAt, "2026-11-26T12:00:00.000Z");
+  assert.deepEqual(summary.failures, [
+    {
+      title: "search.feature > finds a record",
+      status: "failed",
+      durationMs: 3210,
+      file: "/tmp/e2e/search.feature",
+      error: "expected visible",
+    },
+  ]);
+});
