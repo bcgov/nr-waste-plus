@@ -7,6 +7,7 @@ import type { QualitySummary } from "./aggregate.ts";
 import type { LighthouseEvent, UiuxEvent } from "./schema.ts";
 
 import { normalizeDisplayPath } from "./renderers/failures.ts";
+import { escapeCell } from "./renderers/model.ts";
 import {
   buildReportModel,
   renderQualityMarkdown,
@@ -329,4 +330,10 @@ test("a skipped-only run explains the skipped tests", () => {
     model.verdict.reason,
     "1 skipped test; review the skipped tests",
   );
+});
+
+test("markdown cells escape backslashes and pipes together", () => {
+  assert.equal(escapeCell("a|b"), "a\\|b");
+  assert.equal(escapeCell("a\\b"), "a\\\\b");
+  assert.equal(escapeCell("a\\|b"), "a\\\\\\|b");
 });

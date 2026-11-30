@@ -35,5 +35,10 @@ export function plural(count: number, singular: string, many = `${singular}s`): 
 }
 
 export function escapeCell(value: string): string {
-  return value.replace(/\|/g, "\\|");
+  // Escape both Markdown table meta-characters. The replacement callback keeps
+  // backslashes intact before a pipe, so `a\|b` renders as a literal `a\|b`
+  // instead of ending the cell at the pipe.
+  return value.replace(/[\\|]/g, (character) =>
+    character === "\\" ? "\\\\" : "\\|",
+  );
 }
