@@ -9,7 +9,7 @@
     "durationMs": 65432
   },
   "a11y": { "checks": 1, "violations": 2 },
-  "uiux": { "checks": 1, "violations": 1, "major": 1, "minor": 0, "info": 0 },
+  "uiux": { "checks": 2, "violations": 1, "major": 1, "minor": 0, "info": 0 },
   "lighthouse": { "checks": 8, "passed": 4, "failed": 4 },
   "failures": [
     {

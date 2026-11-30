@@ -55,5 +55,5 @@ Generated at: 2026-11-26 12:00 UTC
 | --- | --- | --- |
 | Tests | FAIL | 2 passed, 1 flaky, 1 skipped |
 | Accessibility | FAIL | 2 violations across 1 check |
-| UI/UX | FAIL | 1 violation across 1 check |
+| UI/UX | FAIL | 1 violation across 2 checks |
 | Lighthouse | FAIL | 4 passed, 4 failed |

@@ -48,8 +48,13 @@ const translateLegacyClaims = (overrides: Record<string, any>): Record<string, a
 
 const signJwt = (payload: Record<string, unknown>): string => {
   const header = { alg: 'RS256', typ: 'JWT', kid: 'mock-realm-key-1' };
+  // WireMock stub mappings match on the base64url prefix of the payload; keep
+  // `fid` first so the encoded token starts with the expected marker (the
+  // fixture generator emits fid-first tokens the same way).
+  const orderedPayload =
+    'fid' in payload ? { fid: payload.fid, ...payload } : payload;
   const encode = (value: object) => Buffer.from(JSON.stringify(value)).toString('base64url');
-  const signingInput = `${encode(header)}.${encode(payload)}`;
+  const signingInput = `${encode(header)}.${encode(orderedPayload)}`;
   const signature = createSign('RSA-SHA256')
     .update(signingInput)
     .sign(fs.readFileSync(MOCK_PRIVATE_KEY_PATH, 'utf8'), 'base64url');

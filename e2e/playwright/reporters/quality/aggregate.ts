@@ -148,7 +148,7 @@ export function summarise(
       violations: a11yEvents.reduce((sum, event) => sum + event.violationCount, 0),
     },
     uiux: {
-      checks: uiuxEvents.filter((event) => event.event === "check").length,
+      checks: uiuxEvents.length,
       violations: uiuxEvents.filter((event) => event.event === "violation").length,
       major: uiuxEvents.filter((event) => event.severity === "major").length,
       minor: uiuxEvents.filter((event) => event.severity === "minor").length,

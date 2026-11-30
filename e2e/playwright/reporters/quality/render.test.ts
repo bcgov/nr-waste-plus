@@ -309,7 +309,7 @@ test("UI/UX violations sort by severity, keep critical and escape pipes", () => 
   ];
   const summary: QualitySummary = {
     ...fixture("empty"),
-    uiux: { checks: 0, violations: 2, major: 0, minor: 0, info: 0 },
+    uiux: { checks: 2, violations: 2, major: 0, minor: 0, info: 0 },
     uiuxEvents: events,
   };
   const markdown = renderQualityMarkdown(summary);
