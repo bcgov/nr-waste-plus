@@ -40,10 +40,6 @@ public class HrsConfiguration {
   @NestedConfigurationProperty
   private FrontEndConfiguration frontend;
 
-  /** Cognito-specific configuration (userInfo URI). */
-  @NestedConfigurationProperty
-  private CognitoConfiguration cognito;
-
   /**
    * External API address configuration.
    *
@@ -117,21 +113,4 @@ public class HrsConfiguration {
     private List<String> origins;
   }
 
-  /**
-   * Cognito configuration.
-   *
-   * <p>Holds the Cognito userInfo endpoint URI used for the {@code cognito:groups} claim fallback.
-   */
-  @Data
-  @Builder
-  @NoArgsConstructor
-  @AllArgsConstructor
-  public static class CognitoConfiguration {
-
-    /**
-     * Full URL of the Cognito {@code /oauth2/userInfo} endpoint. Defaults to the standard Cognito
-     * path derived from region and pool env vars.
-     */
-    private String userinfoUri;
-  }
 }

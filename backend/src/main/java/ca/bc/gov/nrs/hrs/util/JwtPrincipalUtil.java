@@ -25,20 +25,13 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
  * and {@link Jwt} instances. Methods include retrieval of provider, user id, business identifiers,
  * names, groups and role/client mappings. The class is non-instantiable.
  *
- * <p><strong>Access-token migration note:</strong> The application now validates Cognito <em>access
- * tokens</em> instead of ID tokens. Several claims that were present in the ID token are absent
- * from the access token and can only be retrieved via the Cognito {@code /oauth2/userInfo}
- * endpoint. Methods that read such claims are marked {@link Deprecated}; when called against an
- * access token, they may return an empty string.
- *
- * <p><strong>Keycloak migration note (epic #1506):</strong> with the move to the BC Gov SSO
- * standard realm, identity claims are read <em>Keycloak-first</em> with a Cognito-claims fallback:
- * {@code identity_provider} replaces {@code custom:idp_name}, {@code idir_username} / {@code
- * idir_user_guid} replace {@code custom:idp_username} / {@code custom:idp_user_id}. Every IDIR
- * alias ({@code idir}, {@code azureidir}, any case) normalizes to the audit string {@code IDIR}.
- * The GUID is case-folded to uppercase wherever it is used as the identity slot ({@code
- * getUserId}); usernames keep the exact case the identity provider issued. Role names are read
- * Keycloak-first from {@code client_roles}, then {@code resource_access.<azp>.roles}.
+ * <p><strong>SSO claim contract (BC Gov CSS standard realm):</strong> identity is read from
+ * Keycloak claims: {@code identity_provider}, {@code idir_username}/{@code idir_user_guid}, {@code
+ * bceid_username}/{@code bceid_user_guid}, {@code bceid_business_name}/{@code bceid_business_guid}.
+ * Every IDIR alias ({@code idir}, {@code azureidir}, any case) normalizes to the audit string
+ * {@code IDIR}. GUIDs are case-folded to uppercase where used as identity slots; usernames keep the
+ * exact case issued. Role names are read from {@code client_roles}, then {@code
+ * resource_access.<azp>.roles}.
  */
 @NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 public class JwtPrincipalUtil {
@@ -47,35 +40,26 @@ public class JwtPrincipalUtil {
   private static final String LAST_NAME = "lastName";
   public static final String FULL_NAME = "fullName";
 
-  /** Claim naming the identity provider in Keycloak tokens (replaces {@code custom:idp_name}). */
+  /** Claim naming the identity provider in SSO tokens. */
   private static final String CLAIM_IDENTITY_PROVIDER = "identity_provider";
 
-  /** Claim carrying the IDIR username as issued by the identity provider (Keycloak). */
+  /** Claim carrying the IDIR username as issued by the identity provider. */
   private static final String CLAIM_IDIR_USERNAME = "idir_username";
 
-  /** Claim carrying the IDIR user GUID (Keycloak); uppercased when used as the identity slot. */
+  /** Claim carrying the IDIR user GUID; uppercased when used as the identity slot. */
   private static final String CLAIM_IDIR_USER_GUID = "idir_user_guid";
 
-  /** Claim carrying the BCeID username (Keycloak/CSS standard realm). */
+  /** Claim carrying the BCeID username (CSS standard realm). */
   private static final String CLAIM_BCEID_USERNAME = "bceid_username";
 
-  /** Claim carrying the BCeID user GUID (Keycloak); uppercased when used as the identity slot. */
+  /** Claim carrying the BCeID user GUID; uppercased when used as the identity slot. */
   private static final String CLAIM_BCEID_USER_GUID = "bceid_user_guid";
 
-  /** Claim carrying the BCeID business name (Keycloak/CSS standard realm). */
+  /** Claim carrying the BCeID business name (CSS standard realm). */
   private static final String CLAIM_BCEID_BUSINESS_NAME = "bceid_business_name";
 
-  /** Claim carrying the BCeID business GUID (Keycloak/CSS standard realm). */
+  /** Claim carrying the BCeID business GUID (CSS standard realm). */
   private static final String CLAIM_BCEID_BUSINESS_GUID = "bceid_business_guid";
-
-  /** Claim naming the identity provider in Cognito tokens. */
-  private static final String CLAIM_CUSTOM_IDP_NAME = "custom:idp_name";
-
-  /** Claim carrying the IDP username in Cognito tokens. */
-  private static final String CLAIM_CUSTOM_IDP_USERNAME = "custom:idp_username";
-
-  /** Claim carrying the IDP user id in Cognito tokens. */
-  private static final String CLAIM_CUSTOM_IDP_USER_ID = "custom:idp_user_id";
 
   /** Claim carrying the CSS-era FAM client roles (primary source of roles). */
   private static final String CLAIM_CLIENT_ROLES = "client_roles";
@@ -96,15 +80,10 @@ public class JwtPrincipalUtil {
    */
   private static final String FAM_CLIENT_PREFIX = "FOREST_CLIENT";
 
-  /** Cognito BCSC broker prefix that normalizes to the {@code BCSC} audit string. */
-  private static final String BCSC_BROKER_PREFIX = "ca.bc.gov.flnr.fam.";
-
   /**
    * Retrieves the provider of the JWT token from the given JwtAuthenticationToken principal.
    *
-   * <p>The provider is read Keycloak-first from {@code identity_provider} with a fallback to the
-   * Cognito claim {@code custom:idp_name}. If the provider value starts with {@code
-   * ca.bc.gov.flnr.fam.} it is normalized to {@code BCSC}; every IDIR alias ({@code idir}, {@code
+   * <p>The provider is read from {@code identity_provider}. Every IDIR alias ({@code idir}, {@code
    * azureidir}, any case) is normalized to {@code IDIR}; otherwise the value is upper-cased. If
    * missing, an empty string is returned.
    *
@@ -119,13 +98,8 @@ public class JwtPrincipalUtil {
   /**
    * Retrieves the identity provider from the given Jwt token.
    *
-   * <p>The provider is read Keycloak-first from {@code identity_provider} with a fallback to the
-   * Cognito claim {@code custom:idp_name}, normalized as in {@link #getProvider(
-   * JwtAuthenticationToken)}.
-   *
    * @param principal the Jwt token containing the claims
-   * @return the identity provider as a string, or an empty string if the claim is missing or not a
-   *     string
+   * @return the identity provider as a string, or an empty string if the claim is missing or blank
    */
   public static String getProvider(Jwt principal) {
     return getProviderValue(principal.getClaims());
@@ -134,14 +108,12 @@ public class JwtPrincipalUtil {
   /**
    * Retrieves the user ID from the given JwtAuthenticationToken principal.
    *
-   * <p>The identity slot is taken Keycloak-first from {@code idir_username} (case as issued) or
-   * {@code idir_user_guid} (case-folded to uppercase), falling back to the Cognito claims {@code
-   * custom:idp_username} and {@code custom:idp_user_id}. It is prefixed with the provider (e.g.
-   * {@code IDIR\\jryan}) when present.
+   * <p>The identity slot is read from {@code idir_username} (case as issued) or {@code
+   * idir_user_guid} (case-folded to uppercase), then {@code bceid_username}/{@code bceid_user_guid}
+   * for Business BCeID tokens. It is prefixed with the provider (e.g. {@code IDIR\jryan}).
    *
    * @param principal JwtAuthenticationToken object from which the user ID is to be extracted.
-   * @return The user ID prefixed with the provider in uppercase and a backslash, or an empty string
-   *     if the user ID is blank.
+   * @return The user ID prefixed with the provider and a backslash, or an empty string if absent.
    */
   public static String getUserId(JwtAuthenticationToken principal) {
     return getUserIdValue(principal.getTokenAttributes());
@@ -150,75 +122,49 @@ public class JwtPrincipalUtil {
   /**
    * Retrieves the user ID from the given Jwt principal.
    *
-   * <p>The identity slot is taken Keycloak-first from {@code idir_username} (case as issued) or
-   * {@code idir_user_guid} (case-folded to uppercase), falling back to the Cognito claims {@code
-   * custom:idp_username} and {@code custom:idp_user_id}. It is prefixed with the provider (e.g.
-   * {@code IDIR\\jryan}) when present.
-   *
    * @param principal Jwt object from which the user ID is to be extracted.
-   * @return The user ID prefixed with the provider in uppercase and a backslash, or an empty string
-   *     if the user ID is blank.
+   * @return The user ID prefixed with the provider and a backslash, or an empty string if absent.
    */
   public static String getUserId(Jwt principal) {
     return getUserIdValue(principal.getClaims());
   }
 
   /**
-   * Retrieves the business ID from the given JwtAuthenticationToken principal. The business ID is
-   * extracted from the token attributes under the key "custom:idp_business_id". If the business ID
-   * is blank, an empty string is returned.
+   * Retrieves the business ID (BCeID business GUID) from the given JwtAuthenticationToken principal.
    *
    * @param principal JwtAuthenticationToken object from which the business ID is to be extracted.
-   * @return The business ID, or an empty string if the business ID is blank.
-   * @deprecated {@code custom:idp_business_id} is not present in Cognito access tokens.
+   * @return The business ID, or an empty string if blank.
    */
-  @Deprecated(since = "access-token-migration", forRemoval = true)
   public static String getBusinessId(JwtAuthenticationToken principal) {
     return getBusinessIdValue(principal.getTokenAttributes());
   }
 
   /**
-   * Retrieves the business ID from the given Jwt principal. The business ID is extracted from the
-   * token attributes under the key "custom:idp_business_id". If the business ID is blank, an empty
-   * string is returned.
+   * Retrieves the business ID (BCeID business GUID) from the given Jwt principal.
    *
    * @param principal Jwt object from which the business ID is to be extracted.
-   * @return The business ID, or an empty string if the business ID is blank.
-   * @deprecated {@code custom:idp_business_id} is not present in Cognito access tokens.
+   * @return The business ID, or an empty string if blank.
    */
-  @Deprecated(since = "access-token-migration", forRemoval = true)
   public static String getBusinessId(Jwt principal) {
     return getBusinessIdValue(principal.getClaims());
   }
 
   /**
-   * Retrieves the business name from the given JwtAuthenticationToken principal. The business name
-   * is extracted from the token attributes under the key "custom:idp_business_name". If the
-   * business name is blank, an empty string is returned.
+   * Retrieves the business name from the given JwtAuthenticationToken principal.
    *
    * @param principal JwtAuthenticationToken object from which the business name is to be extracted.
-   * @return The business name, or an empty string if the business name is blank.
-   * @deprecated {@code custom:idp_business_name} is not present in Cognito access tokens or in the
-   *     Cognito {@code /oauth2/userInfo} response. This method will always return an empty string
-   *     when called against an access token. Schedule for removal after callers are audited.
+   * @return The business name, or an empty string if blank.
    */
-  @Deprecated(since = "access-token-migration", forRemoval = true)
   public static String getBusinessName(JwtAuthenticationToken principal) {
     return getBusinessNameValue(principal.getTokenAttributes());
   }
 
   /**
-   * Retrieves the business name from the given Jwt principal. The business name is extracted from
-   * the token attributes under the key "custom:idp_business_name". If the business name is blank,
-   * an empty string is returned.
+   * Retrieves the business name from the given Jwt principal.
    *
    * @param principal Jwt object from which the business name is to be extracted.
-   * @return The business name, or an empty string if the business name is blank.
-   * @deprecated {@code custom:idp_business_name} is not present in Cognito access tokens or in the
-   *     Cognito {@code /oauth2/userInfo} response. This method will always return an empty string
-   *     when called against an access token. Schedule for removal after callers are audited.
+   * @return The business name, or an empty string if blank.
    */
-  @Deprecated(since = "access-token-migration", forRemoval = true)
   public static String getBusinessName(Jwt principal) {
     return getBusinessNameValue(principal.getClaims());
   }
@@ -228,9 +174,7 @@ public class JwtPrincipalUtil {
    *
    * @param principal JwtAuthenticationToken object from which the email is to be extracted.
    * @return The email, or an empty string if the claim is blank.
-   * @deprecated {@code email} is not present in Cognito access tokens.
    */
-  @Deprecated(since = "access-token-migration", forRemoval = true)
   public static String getEmail(JwtAuthenticationToken principal) {
     return getEmailValue(principal.getTokenAttributes());
   }
@@ -240,9 +184,7 @@ public class JwtPrincipalUtil {
    *
    * @param principal Jwt object from which the email is to be extracted.
    * @return The email, or an empty string if the claim is blank.
-   * @deprecated {@code email} is not present in Cognito access tokens.
    */
-  @Deprecated(since = "access-token-migration", forRemoval = true)
   public static String getEmail(Jwt principal) {
     return getEmailValue(principal.getClaims());
   }
@@ -252,10 +194,7 @@ public class JwtPrincipalUtil {
    *
    * @param principal JwtAuthenticationToken object from which the display name is to be extracted.
    * @return The display name, or concatenated first/last names, or an empty string.
-   * @deprecated {@code custom:idp_display_name}, {@code given_name} and {@code family_name} are not
-   *     present in Cognito access tokens — this method will always return an empty string.
    */
-  @Deprecated(since = "access-token-migration", forRemoval = true)
   public static String getName(JwtAuthenticationToken principal) {
     return getNameValue(principal.getTokenAttributes());
   }
@@ -265,10 +204,7 @@ public class JwtPrincipalUtil {
    *
    * @param principal Jwt object from which the display name is to be extracted.
    * @return The display name, or concatenated first/last names, or an empty string.
-   * @deprecated {@code custom:idp_display_name}, {@code given_name} and {@code family_name} are not
-   *     present in Cognito access tokens — this method will always return an empty string.
    */
-  @Deprecated(since = "access-token-migration", forRemoval = true)
   public static String getName(Jwt principal) {
     return getNameValue(principal.getClaims());
   }
@@ -277,12 +213,8 @@ public class JwtPrincipalUtil {
    * Retrieves the first name from the given JwtAuthenticationToken principal.
    *
    * @param principal JwtAuthenticationToken object from which the first name is to be extracted.
-   * @return The first name or an empty string if the first name is blank.
-   * @deprecated {@code given_name} is not present in Cognito access tokens or in the {@code
-   *     /oauth2/userInfo} response for any known identity provider. This method will always return
-   *     an empty string. Schedule for removal after callers are audited.
+   * @return The first name or an empty string if blank.
    */
-  @Deprecated(since = "access-token-migration", forRemoval = true)
   public static String getFirstName(JwtAuthenticationToken principal) {
     return getFirstNameValue(principal.getTokenAttributes());
   }
@@ -291,12 +223,8 @@ public class JwtPrincipalUtil {
    * Retrieves the first name from the given Jwt principal.
    *
    * @param principal Jwt object from which the first name is to be extracted.
-   * @return The first name or an empty string if the first name is blank.
-   * @deprecated {@code given_name} is not present in Cognito access tokens or in the {@code
-   *     /oauth2/userInfo} response for any known identity provider. This method will always return
-   *     an empty string. Schedule for removal after callers are audited.
+   * @return The first name or an empty string if blank.
    */
-  @Deprecated(since = "access-token-migration", forRemoval = true)
   public static String getFirstName(Jwt principal) {
     return getFirstNameValue(principal.getClaims());
   }
@@ -305,12 +233,8 @@ public class JwtPrincipalUtil {
    * Retrieves the last name from the given JwtAuthenticationToken principal.
    *
    * @param principal JwtAuthenticationToken object from which the last name is to be extracted.
-   * @return The last name or an empty string if the last name is blank.
-   * @deprecated {@code family_name} is not present in Cognito access tokens or in the {@code
-   *     /oauth2/userInfo} response for any known identity provider. This method will always return
-   *     an empty string. Schedule for removal after callers are audited.
+   * @return The last name or an empty string if blank.
    */
-  @Deprecated(since = "access-token-migration", forRemoval = true)
   public static String getLastName(JwtAuthenticationToken principal) {
     return getLastNameValue(principal.getTokenAttributes());
   }
@@ -319,12 +243,8 @@ public class JwtPrincipalUtil {
    * Retrieves the last name from the given Jwt principal.
    *
    * @param principal Jwt object from which the last name is to be extracted.
-   * @return The last name or an empty string if the last name is blank.
-   * @deprecated {@code family_name} is not present in Cognito access tokens or in the {@code
-   *     /oauth2/userInfo} response for any known identity provider. This method will always return
-   *     an empty string. Schedule for removal after callers are audited.
+   * @return The last name or an empty string if blank.
    */
-  @Deprecated(since = "access-token-migration", forRemoval = true)
   public static String getLastName(Jwt principal) {
     return getLastNameValue(principal.getClaims());
   }
@@ -333,10 +253,8 @@ public class JwtPrincipalUtil {
    * Retrieves the display name from the given JwtAuthenticationToken principal.
    *
    * @param principal JwtAuthenticationToken object from which the display name is to be extracted.
-   * @return The display name or an empty string if the display name is blank.
-   * @deprecated {@code custom:idp_display_name} is not present in Cognito access tokens.
+   * @return The display name or an empty string if blank.
    */
-  @Deprecated(since = "access-token-migration", forRemoval = true)
   public static String getDisplayName(JwtAuthenticationToken principal) {
     return getDisplayNameValue(principal.getTokenAttributes());
   }
@@ -345,10 +263,8 @@ public class JwtPrincipalUtil {
    * Retrieves the display name from the given Jwt principal.
    *
    * @param principal Jwt object from which the display name is to be extracted.
-   * @return The display name or an empty string if the display name is blank.
-   * @deprecated {@code custom:idp_display_name} is not present in Cognito access tokens.
+   * @return The display name or an empty string if blank.
    */
-  @Deprecated(since = "access-token-migration", forRemoval = true)
   public static String getDisplayName(Jwt principal) {
     return getDisplayNameValue(principal.getClaims());
   }
@@ -636,61 +552,35 @@ public class JwtPrincipalUtil {
   }
 
   /**
-   * Retrieves the provider value from the JWT claims. The provider is identified Keycloak-first by
-   * the key "identity_provider" with a fallback to the Cognito key "custom:idp_name". If the
-   * provider's name starts with "ca.bc.gov.flnr.fam.", it is replaced with "BCSC"; every IDIR alias
-   * ("idir", "azureidir", any case) is normalized to "IDIR". Otherwise, the provider's name is
-   * returned in uppercase. If the provider is not specified, an empty string is returned.
+   * Retrieves the provider value from the JWT claims. Every IDIR alias is normalized to "IDIR";
+   * otherwise the provider is returned upper-cased. If not specified, an empty string is returned.
    *
    * @param claims The map containing the JWT claims.
-   * @return The provider's name in uppercase (or "IDIR"/"BCSC" when normalized), or an empty string
-   *     if the provider is not specified.
+   * @return The provider's name in uppercase, or an empty string if not specified.
    */
   private static String getProviderValue(Map<String, Object> claims) {
-    String provider =
-        Stream.of(
-                getClaimValue(claims, CLAIM_IDENTITY_PROVIDER),
-                getClaimValue(claims, CLAIM_CUSTOM_IDP_NAME))
-            .filter(StringUtils::isNotBlank)
-            .findFirst()
-            .orElse(StringUtils.EMPTY);
-
-    if (StringUtils.isNotBlank(provider)) {
-      if (IdentityProvider.fromClaim(provider).orElse(null) == IdentityProvider.IDIR) {
-        return IdentityProvider.IDIR.getClaimName().toUpperCase(Locale.ROOT);
-      }
-      return provider.startsWith(BCSC_BROKER_PREFIX)
-          ? "BCSC"
-          : provider.toUpperCase(Locale.ROOT);
+    String provider = getClaimValue(claims, CLAIM_IDENTITY_PROVIDER);
+    if (StringUtils.isBlank(provider)) {
+      return StringUtils.EMPTY;
     }
-    return StringUtils.EMPTY;
+    if (IdentityProvider.fromClaim(provider).orElse(null) == IdentityProvider.IDIR) {
+      return IdentityProvider.IDIR.getClaimName().toUpperCase(Locale.ROOT);
+    }
+    return provider.toUpperCase(Locale.ROOT);
   }
 
   /**
-   * Retrieves the business name value from the JWT claims. The business name is read Keycloak-first
-   * from {@code bceid_business_name}, falling back to the Cognito claim {@code
-   * custom:idp_business_name}. If the business name is not specified, an empty string is returned.
+   * Retrieves the business name value from the JWT claims.
    *
    * @param claims The map containing the JWT claims.
-   * @return The business name or an empty string if the business name is not specified.
+   * @return The business name or an empty string if not specified.
    */
   private static String getBusinessNameValue(Map<String, Object> claims) {
-    return Stream.of(
-            getClaimValue(claims, CLAIM_BCEID_BUSINESS_NAME),
-            getClaimValue(claims, "custom:idp_business_name"))
-        .filter(StringUtils::isNotBlank)
-        .findFirst()
-        .orElse(StringUtils.EMPTY);
+    return getClaimValue(claims, CLAIM_BCEID_BUSINESS_NAME);
   }
 
   /**
-   * Constructs the user ID by combining the provider's name with the user's username or GUID. The
-   * identity slot is resolved Keycloak-first: {@code idir_username} (case exactly as issued), then
-   * {@code idir_user_guid} (case-folded to uppercase so the GUID is one stable identity whichever
-   * case the token carries), then {@code bceid_username} and {@code bceid_user_guid} (same
-   * semantics, for Business BCeID tokens), then the Cognito claims {@code custom:idp_username} and
-   * {@code custom:idp_user_id} (both as issued). The first non-blank value is combined with the
-   * provider's name, separated by a backslash. If none is found, an empty string is returned.
+   * Constructs the user ID by combining the provider's name with the user's username or GUID.
    *
    * @param claims The map containing the JWT claims.
    * @return The constructed user ID in the format "Provider\Username" or "Provider\GUID", or an
@@ -701,9 +591,7 @@ public class JwtPrincipalUtil {
             getClaimValue(claims, CLAIM_IDIR_USERNAME),
             getClaimValue(claims, CLAIM_IDIR_USER_GUID).toUpperCase(Locale.ROOT),
             getClaimValue(claims, CLAIM_BCEID_USERNAME),
-            getClaimValue(claims, CLAIM_BCEID_USER_GUID).toUpperCase(Locale.ROOT),
-            getClaimValue(claims, CLAIM_CUSTOM_IDP_USERNAME),
-            getClaimValue(claims, CLAIM_CUSTOM_IDP_USER_ID))
+            getClaimValue(claims, CLAIM_BCEID_USER_GUID).toUpperCase(Locale.ROOT))
         .filter(StringUtils::isNotBlank)
         .map(userId -> getProviderValue(claims) + "\\" + userId)
         .findFirst()
@@ -713,12 +601,8 @@ public class JwtPrincipalUtil {
   /**
    * Retrieves the IDP username from the given JwtAuthenticationToken principal.
    *
-   * <p>The username is read Keycloak-first from {@code idir_username} (case exactly as issued),
-   * then {@code bceid_username}, falling back to the Cognito claims {@code custom:idp_username} and
-   * {@code custom:idp_user_id}.
-   *
    * @param principal JwtAuthenticationToken object from which the IDP username is extracted
-   * @return the IDP username or an empty string when all claims are absent
+   * @return the IDP username or an empty string when absent
    */
   public static String getIdpUsername(JwtAuthenticationToken principal) {
     return getIdpUsernameValue(principal.getTokenAttributes());
@@ -727,12 +611,8 @@ public class JwtPrincipalUtil {
   /**
    * Retrieves the IDP username from the given Jwt principal.
    *
-   * <p>The username is read Keycloak-first from {@code idir_username} (case exactly as issued),
-   * then {@code bceid_username}, falling back to the Cognito claims {@code custom:idp_username} and
-   * {@code custom:idp_user_id}.
-   *
    * @param principal Jwt object from which the IDP username is extracted
-   * @return the IDP username or an empty string when all claims are absent
+   * @return the IDP username or an empty string when absent
    */
   public static String getIdpUsername(Jwt principal) {
     return getIdpUsernameValue(principal.getClaims());
@@ -741,29 +621,20 @@ public class JwtPrincipalUtil {
   private static String getIdpUsernameValue(Map<String, Object> claims) {
     return Stream.of(
             getClaimValue(claims, CLAIM_IDIR_USERNAME),
-            getClaimValue(claims, CLAIM_BCEID_USERNAME),
-            getClaimValue(claims, CLAIM_CUSTOM_IDP_USERNAME),
-            getClaimValue(claims, CLAIM_CUSTOM_IDP_USER_ID))
+            getClaimValue(claims, CLAIM_BCEID_USERNAME))
         .filter(StringUtils::isNotBlank)
         .findFirst()
         .orElse(StringUtils.EMPTY);
   }
 
   /**
-   * Retrieves the business ID from the JWT claims. The business ID is read Keycloak-first from
-   * {@code bceid_business_guid}, falling back to the Cognito claim {@code custom:idp_business_id}.
-   * If the business ID is not specified or is blank, an empty string is returned.
+   * Retrieves the business ID from the JWT claims.
    *
    * @param claims The map containing the JWT claims.
-   * @return The business ID as a string, or an empty string if the business ID is not specified.
+   * @return The business ID as a string, or an empty string if not specified.
    */
   private static String getBusinessIdValue(Map<String, Object> claims) {
-    return Stream.of(
-            getClaimValue(claims, CLAIM_BCEID_BUSINESS_GUID),
-            getClaimValue(claims, "custom:idp_business_id"))
-        .filter(StringUtils::isNotBlank)
-        .findFirst()
-        .orElse(StringUtils.EMPTY);
+    return getClaimValue(claims, CLAIM_BCEID_BUSINESS_GUID);
   }
 
   /**
@@ -779,17 +650,13 @@ public class JwtPrincipalUtil {
   }
 
   /**
-   * Retrieves the display name value from the JWT claims. This method searches for the
-   * "custom:idp_display_name" key within the claims map. If the display name is specified, its
-   * value is returned. Otherwise, an empty string is returned, indicating that the display name
-   * claim is not present.
+   * Retrieves the display name value from the JWT claims.
    *
    * @param claims The map containing the JWT claims.
-   * @return The display name value as a String, or an empty string if the "custom:idp_display_name"
-   *     claim is not present.
+   * @return The display name value, or an empty string if not specified.
    */
   private static String getDisplayNameValue(Map<String, Object> claims) {
-    return getClaimValue(claims, "custom:idp_display_name");
+    return getClaimValue(claims, "display_name");
   }
 
   /**

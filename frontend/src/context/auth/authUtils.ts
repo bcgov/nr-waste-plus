@@ -60,10 +60,8 @@ const extractClientRoles = (claims: Record<string, unknown> | undefined): string
 /**
  * Parses decoded token claims and returns a FamLoginUser object if valid.
  *
- * Reads the Keycloak claim set (`identity_provider`, `idir_username`,
- * `display_name`, `email`, `client_roles`); the legacy Cognito
- * `custom:idp_name` claim is honoured only to keep the provider label
- * resolvable for tokens minted before the cutover.
+ * Reads the SSO claim set (`identity_provider`, `idir_username`/`bceid_username`,
+ * `display_name`, `email`, `client_roles`).
  *
  * @param claims Decoded token claims (access-token payload merged over the ID-token profile).
  * @returns The parsed user object, or undefined when claims are absent.

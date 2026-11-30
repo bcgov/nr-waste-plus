@@ -21,20 +21,15 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 import org.springframework.stereotype.Component;
 
 /**
- * Customize OAuth2 resource server configuration to extract authorities from the Keycloak role
- * claims and to configure the JWK set URI.
+ * Customize OAuth2 resource server configuration to extract authorities from Keycloak role claims
+ * and to configure the JWK set URI.
  *
  * <p>Authorities come from the {@code client_roles} claim (CSS-era FAM). When that claim is absent
- * or empty, the converter falls back to {@code resource_access.<azp>.roles} (stock Keycloak).
- * {@code FAM:} bookkeeping entries (per-grant expiry records such as {@code
- * FAM:EXPIRES:2026-09-30:WASTE_PLUS_ADMIN}) never become authorities. Authority names keep no
- * prefix to match application roles.
+ * or empty, the converter falls back to {@code resource_access.<azp>.roles}. {@code FAM:}
+ * bookkeeping entries never become authorities.
  *
- * <p><strong>Token validation (epic #1506):</strong> the decoder requires the {@code azp}
- * (authorized party) claim to match the configured {@code client-id}. As a transitional measure for
- * the Cognito-to-Keycloak migration, a token that carries no {@code azp} is still accepted when its
- * legacy {@code client_id} claim matches; that fallback branch is removed in the S3 sweep of the
- * migration.
+ * <p>The decoder requires the {@code azp} (authorized party) claim to match the configured
+ * client-id.
  */
 @Component
 public class Oauth2SecurityCustomizer implements
@@ -42,9 +37,6 @@ public class Oauth2SecurityCustomizer implements
 
   /** Claim naming the authorized party in Keycloak access tokens. */
   static final String CLAIM_AZP = "azp";
-
-  /** Legacy Cognito claim naming the client the token was issued to. */
-  static final String CLAIM_CLIENT_ID = "client_id";
 
   /** Claim carrying the CSS-era FAM client roles (primary source of authorities). */
   static final String CLAIM_CLIENT_ROLES = "client_roles";
@@ -75,25 +67,17 @@ public class Oauth2SecurityCustomizer implements
     customize.jwt(jwt -> jwt.jwtAuthenticationConverter(converter()).decoder(decoder));
   }
 
-  /**
-   * Validates that the token was issued for the configured client.
-   *
-   * <p>A token is accepted when its {@code azp} claim matches the expected client id. Transitional
-   * fallback for epic #1506: a token without {@code azp} is also accepted while its legacy Cognito
-   * {@code client_id} claim matches — the fallback is removed in the S3 sweep.
-   */
+  /** Validates that the token was issued for the configured client via {@code azp}. */
   private record AzpClientIdValidator(String expectedClientId)
       implements OAuth2TokenValidator<Jwt> {
 
     @Override
     public OAuth2TokenValidatorResult validate(Jwt token) {
-      String azp = token.getClaimAsString(CLAIM_AZP);
-      String clientClaim = azp != null ? azp : token.getClaimAsString(CLAIM_CLIENT_ID);
-      if (expectedClientId.equals(clientClaim)) {
+      if (expectedClientId.equals(token.getClaimAsString(CLAIM_AZP))) {
         return OAuth2TokenValidatorResult.success();
       }
       return OAuth2TokenValidatorResult.failure(
-          new OAuth2Error("invalid_token", "Token client is not authorized", null));
+          new OAuth2Error("invalid_token", "Token azp is not authorized", null));
     }
   }
 
@@ -101,16 +85,6 @@ public class Oauth2SecurityCustomizer implements
     return jwt -> new JwtAuthenticationToken(jwt, toAuthorities(jwt));
   }
 
-  /**
-   * Resolves the granted authorities of the token from the Keycloak role claims.
-   *
-   * <p>{@code client_roles} is the primary source; when absent or empty, {@code
-   * resource_access.<azp>.roles} is consulted. {@code FAM:} expiry-bookkeeping entries are
-   * filtered out and never become authorities.
-   *
-   * @param jwt the decoded access token
-   * @return the granted authorities carried by the token
-   */
   private Collection<GrantedAuthority> toAuthorities(Jwt jwt) {
     return readRoles(jwt).stream()
         .filter(role -> !role.startsWith(FAM_EXPIRY_PREFIX))

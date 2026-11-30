@@ -39,7 +39,7 @@ import org.springframework.web.server.ResponseStatusException;
  * <ul>
  *   <li>IDIR ADMIN and AREA callers carry cross-district privileges and are unrestricted.</li>
  *   <li>IDIR DISTRICT scope is restricted to their assigned district code (resolved from
- *       {@code custom:idp_district}, {@code custom:district}, or FAM group role suffixes).</li>
+ *       FAM group role suffixes).</li>
  *   <li>BCeID SUBMITTER and VIEWER scope is restricted to Reporting Units owned by client.</li>
  *   <li>Resources outside the requester's scope return HTTP 404, matching the "no existence
  *       disclosure" rule (never HTTP 403). Note: the route-level filter gate returns HTTP 403
@@ -446,22 +446,13 @@ public class ResourceScopeGuard {
       return districts;
     }
 
-    // Roles parsed from cognito:groups, e.g. WASTE_PLUS_DISTRICT_DKM -> ["DKM"]
+    // Districts assigned through SSO role claims, e.g. WASTE_PLUS_DISTRICT_DKM -> ["DKM"]
     Map<Role, List<String>> roles = JwtPrincipalUtil.getRoles(jwt);
     if (roles.containsKey(Role.DISTRICT)) {
       districts.addAll(roles.get(Role.DISTRICT));
     }
     if (roles.containsKey(Role.VIEWER)) {
       districts.addAll(roles.get(Role.VIEWER));
-    }
-
-    // Custom claims emitted by IdP
-    List<String> claimKeys = List.of("custom:idp_district", "custom:district");
-    for (String key : claimKeys) {
-      Object val = jwt.getClaims().get(key);
-      if (val instanceof String s && !s.isBlank()) {
-        districts.add(s.trim());
-      }
     }
 
     return districts;
