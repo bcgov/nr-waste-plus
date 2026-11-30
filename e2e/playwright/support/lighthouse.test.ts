@@ -14,6 +14,13 @@ type LighthouseModule = {
   severityFromScore(score: number): string;
   resolveFormFactor(envValue: string | undefined, viewportWidth: number): string;
   stableSerialize(value: unknown): string;
+  requireLighthouseMetric(report: LighthouseReportStub, alias: string): number;
+  requireLighthouseCategory(report: LighthouseReportStub, id: string): number;
+};
+
+type LighthouseReportStub = {
+  categories: Record<string, number>;
+  metrics: Record<string, number | null>;
 };
 
 // CommonJS package: compile the pure helpers before requiring them. The module
@@ -103,4 +110,27 @@ test("stableSerialize is key-order independent", () => {
     pure.stableSerialize({ b: 1, a: { d: 2, c: 3 } }),
     pure.stableSerialize({ a: { c: 3, d: 2 }, b: 1 }),
   );
+});
+
+test("requireLighthouseMetric returns the measured value", () => {
+  const report = {
+    categories: { performance: 90 },
+    metrics: { "server-response-time": 120, "cumulative-layout-shift": 0.05 },
+  };
+  assert.equal(pure.requireLighthouseMetric(report, "ttfb"), 120);
+  assert.equal(pure.requireLighthouseMetric(report, "cls"), 0.05);
+});
+
+test("requireLighthouseMetric rejects an unavailable measurement", () => {
+  const missing = { categories: {}, metrics: {} };
+  const nullValue = { categories: {}, metrics: { "server-response-time": null } };
+  // A missing or null audit must not be recorded as a passing zero.
+  assert.throws(() => pure.requireLighthouseMetric(missing, "ttfb"), /ttfb/);
+  assert.throws(() => pure.requireLighthouseMetric(nullValue, "ttfb"), /ttfb/);
+});
+
+test("requireLighthouseCategory returns the score and rejects a missing one", () => {
+  const report = { categories: { performance: 90 }, metrics: {} };
+  assert.equal(pure.requireLighthouseCategory(report, "performance"), 90);
+  assert.throws(() => pure.requireLighthouseCategory(report, "seo"), /seo/);
 });

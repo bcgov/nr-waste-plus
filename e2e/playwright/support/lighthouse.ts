@@ -83,6 +83,53 @@ export function normalizeMetricKey(metric: string): string {
   return METRIC_ALIASES[normalized] ?? normalized;
 }
 
+/**
+ * Reads a metric from a Lighthouse report.
+ *
+ * An audit that produced no numeric value — a missing key or a null
+ * `numericValue` — must not be reported as a zero: the quality report would
+ * publish a fabricated passing measurement for an unavailable audit.
+ *
+ * @param report - The Lighthouse report to read from.
+ * @param alias - The metric alias as written in the feature file.
+ * @returns The measured value.
+ * @throws When the audit reported no numeric value for the metric.
+ */
+export function requireLighthouseMetric(
+  report: LighthouseReport,
+  alias: string,
+): number {
+  const id = normalizeMetricKey(alias);
+  const value = report.metrics[id];
+  if (value === undefined || value === null) {
+    throw new Error(
+      `Lighthouse did not report a numeric value for metric "${alias}" (${id}); refusing to record a fabricated zero.`,
+    );
+  }
+  return value;
+}
+
+/**
+ * Reads a category score from a Lighthouse report.
+ *
+ * @param report - The Lighthouse report to read from.
+ * @param id - The category id, e.g. `performance`.
+ * @returns The category score, from 0 to 100.
+ * @throws When the report contains no score for the category.
+ */
+export function requireLighthouseCategory(
+  report: LighthouseReport,
+  id: string,
+): number {
+  const value = report.categories[id];
+  if (value === undefined) {
+    throw new Error(
+      `Lighthouse did not report a score for category "${id}"; refusing to record a fabricated zero.`,
+    );
+  }
+  return value;
+}
+
 export function parseThresholdNumber(input: string): number {
   const parsed = Number.parseFloat(input.trim());
   if (!Number.isFinite(parsed)) {

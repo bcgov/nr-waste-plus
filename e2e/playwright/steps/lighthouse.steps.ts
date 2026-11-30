@@ -11,6 +11,8 @@ import {
   normalizePath,
   parseThresholdTable,
   parseTiming,
+  requireLighthouseCategory,
+  requireLighthouseMetric,
   severityFromScore,
   type LighthouseReport,
 } from "../support/lighthouse.ts";
@@ -35,7 +37,7 @@ async function recordCategory(
   id: string,
   threshold: number,
 ): Promise<void> {
-  const value = report.categories[id] ?? 0;
+  const value = requireLighthouseCategory(report, id);
   await recorder.record({
     type: "category",
     id,
@@ -66,7 +68,7 @@ async function recordMetric(
   annotations: { type: string; description?: string; location?: unknown }[],
 ): Promise<void> {
   const id = normalizeMetricKey(alias);
-  const value = report.metrics[id] ?? 0;
+  const value = requireLighthouseMetric(report, alias);
   const passed = value <= threshold;
   await recorder.record({
     type: "metric",
