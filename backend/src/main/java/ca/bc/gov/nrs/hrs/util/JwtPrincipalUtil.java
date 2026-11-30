@@ -58,6 +58,18 @@ public class JwtPrincipalUtil {
   /** Claim carrying the IDIR user GUID (Keycloak); uppercased when used as the identity slot. */
   private static final String CLAIM_IDIR_USER_GUID = "idir_user_guid";
 
+  /** Claim carrying the BCeID username (Keycloak/CSS standard realm). */
+  private static final String CLAIM_BCEID_USERNAME = "bceid_username";
+
+  /** Claim carrying the BCeID user GUID (Keycloak); uppercased when used as the identity slot. */
+  private static final String CLAIM_BCEID_USER_GUID = "bceid_user_guid";
+
+  /** Claim carrying the BCeID business name (Keycloak/CSS standard realm). */
+  private static final String CLAIM_BCEID_BUSINESS_NAME = "bceid_business_name";
+
+  /** Claim carrying the BCeID business GUID (Keycloak/CSS standard realm). */
+  private static final String CLAIM_BCEID_BUSINESS_GUID = "bceid_business_guid";
+
   /** Claim naming the identity provider in Cognito tokens. */
   private static final String CLAIM_CUSTOM_IDP_NAME = "custom:idp_name";
 
@@ -668,24 +680,30 @@ public class JwtPrincipalUtil {
   }
 
   /**
-   * Retrieves the business name value from the JWT claims. The business name is identified by the
-   * key "custom:idp_business_name" within the claims. If the business name is not specified, an
-   * empty string is returned.
+   * Retrieves the business name value from the JWT claims. The business name is read Keycloak-first
+   * from {@code bceid_business_name}, falling back to the Cognito claim {@code
+   * custom:idp_business_name}. If the business name is not specified, an empty string is returned.
    *
    * @param claims The map containing the JWT claims.
    * @return The business name or an empty string if the business name is not specified.
    */
   private static String getBusinessNameValue(Map<String, Object> claims) {
-    return getClaimValue(claims, "custom:idp_business_name");
+    return Stream.of(
+            getClaimValue(claims, CLAIM_BCEID_BUSINESS_NAME),
+            getClaimValue(claims, "custom:idp_business_name"))
+        .filter(StringUtils::isNotBlank)
+        .findFirst()
+        .orElse(StringUtils.EMPTY);
   }
 
   /**
    * Constructs the user ID by combining the provider's name with the user's username or GUID. The
    * identity slot is resolved Keycloak-first: {@code idir_username} (case exactly as issued), then
    * {@code idir_user_guid} (case-folded to uppercase so the GUID is one stable identity whichever
-   * case the token carries), then the Cognito claims {@code custom:idp_username} and {@code
-   * custom:idp_user_id} (both as issued). The first non-blank value is combined with the provider's
-   * name, separated by a backslash. If none is found, an empty string is returned.
+   * case the token carries), then {@code bceid_username} and {@code bceid_user_guid} (same
+   * semantics, for Business BCeID tokens), then the Cognito claims {@code custom:idp_username} and
+   * {@code custom:idp_user_id} (both as issued). The first non-blank value is combined with the
+   * provider's name, separated by a backslash. If none is found, an empty string is returned.
    *
    * @param claims The map containing the JWT claims.
    * @return The constructed user ID in the format "Provider\Username" or "Provider\GUID", or an
@@ -695,6 +713,8 @@ public class JwtPrincipalUtil {
     return Stream.of(
             getClaimValue(claims, CLAIM_IDIR_USERNAME),
             getClaimValue(claims, CLAIM_IDIR_USER_GUID).toUpperCase(Locale.ROOT),
+            getClaimValue(claims, CLAIM_BCEID_USERNAME),
+            getClaimValue(claims, CLAIM_BCEID_USER_GUID).toUpperCase(Locale.ROOT),
             getClaimValue(claims, CLAIM_CUSTOM_IDP_USERNAME),
             getClaimValue(claims, CLAIM_CUSTOM_IDP_USER_ID))
         .filter(StringUtils::isNotBlank)
@@ -707,7 +727,8 @@ public class JwtPrincipalUtil {
    * Retrieves the IDP username from the given JwtAuthenticationToken principal.
    *
    * <p>The username is read Keycloak-first from {@code idir_username} (case exactly as issued),
-   * falling back to the Cognito claims {@code custom:idp_username} and {@code custom:idp_user_id}.
+   * then {@code bceid_username}, falling back to the Cognito claims {@code custom:idp_username} and
+   * {@code custom:idp_user_id}.
    *
    * @param principal JwtAuthenticationToken object from which the IDP username is extracted
    * @return the IDP username or an empty string when all claims are absent
@@ -720,7 +741,8 @@ public class JwtPrincipalUtil {
    * Retrieves the IDP username from the given Jwt principal.
    *
    * <p>The username is read Keycloak-first from {@code idir_username} (case exactly as issued),
-   * falling back to the Cognito claims {@code custom:idp_username} and {@code custom:idp_user_id}.
+   * then {@code bceid_username}, falling back to the Cognito claims {@code custom:idp_username} and
+   * {@code custom:idp_user_id}.
    *
    * @param principal Jwt object from which the IDP username is extracted
    * @return the IDP username or an empty string when all claims are absent
@@ -732,6 +754,7 @@ public class JwtPrincipalUtil {
   private static String getIdpUsernameValue(Map<String, Object> claims) {
     return Stream.of(
             getClaimValue(claims, CLAIM_IDIR_USERNAME),
+            getClaimValue(claims, CLAIM_BCEID_USERNAME),
             getClaimValue(claims, CLAIM_CUSTOM_IDP_USERNAME),
             getClaimValue(claims, CLAIM_CUSTOM_IDP_USER_ID))
         .filter(StringUtils::isNotBlank)
@@ -740,16 +763,20 @@ public class JwtPrincipalUtil {
   }
 
   /**
-   * Retrieves the business ID from the JWT claims. The business ID is identified by the key
-   * "custom:idp_business_id" within the claims. If the business ID is not specified or is blank, an
-   * empty string is returned. This method is used to extract the business ID for further processing
-   * or validation.
+   * Retrieves the business ID from the JWT claims. The business ID is read Keycloak-first from
+   * {@code bceid_business_guid}, falling back to the Cognito claim {@code custom:idp_business_id}.
+   * If the business ID is not specified or is blank, an empty string is returned.
    *
    * @param claims The map containing the JWT claims.
    * @return The business ID as a string, or an empty string if the business ID is not specified.
    */
   private static String getBusinessIdValue(Map<String, Object> claims) {
-    return getClaimValue(claims, "custom:idp_business_id");
+    return Stream.of(
+            getClaimValue(claims, CLAIM_BCEID_BUSINESS_GUID),
+            getClaimValue(claims, "custom:idp_business_id"))
+        .filter(StringUtils::isNotBlank)
+        .findFirst()
+        .orElse(StringUtils.EMPTY);
   }
 
   /**

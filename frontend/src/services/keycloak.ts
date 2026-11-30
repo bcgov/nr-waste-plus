@@ -206,6 +206,6 @@ export const removeUserLocally = async (): Promise<void> => {
  * @returns The access token, or `undefined` when no session exists.
  */
 export const getUserAccessToken = async (): Promise<string | undefined> => {
-  const user = await getUserManager().getUser();
+  const user = await ensureFreshUser();
   return user?.access_token;
 };

@@ -28,11 +28,22 @@ function AuthCallback() {
     void (async () => {
       try {
         await completeSignIn();
-        const persisted = readPersistedRedirect() ?? '/dashboard';
+        const persisted = readPersistedRedirect();
         // Storage is writable by page scripts — never let a tampered value
-        // turn the callback into an off-origin redirect.
-        const target =
-          persisted.startsWith('/') && !persisted.startsWith('//') ? persisted : '/dashboard';
+        // turn the callback into an off-origin redirect. Parse against the
+        // current origin so backslash-normalized paths like "/\\evil.example"
+        // cannot escape to another host.
+        let target = '/dashboard';
+        if (persisted) {
+          try {
+            const url = new URL(persisted, globalThis.location.origin);
+            if (url.origin === globalThis.location.origin) {
+              target = `${url.pathname}${url.search}${url.hash}` || '/dashboard';
+            }
+          } catch {
+            target = '/dashboard';
+          }
+        }
         clearPersistedRedirect();
         // Full-page navigation: the mounted AuthProvider evaluated before the
         // exchange stored the user, so a SPA navigate would leave stale state.

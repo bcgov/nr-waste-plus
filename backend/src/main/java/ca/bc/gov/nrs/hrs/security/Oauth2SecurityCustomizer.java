@@ -110,12 +110,13 @@ public class Oauth2SecurityCustomizer
 
     @Override
     public OAuth2TokenValidatorResult validate(Jwt token) {
-      if (expectedClientId.equals(token.getClaimAsString(CLAIM_AZP))
-          || expectedClientId.equals(token.getClaimAsString(CLAIM_CLIENT_ID))) {
+      String azp = token.getClaimAsString(CLAIM_AZP);
+      String clientClaim = azp != null ? azp : token.getClaimAsString(CLAIM_CLIENT_ID);
+      if (expectedClientId.equals(clientClaim)) {
         return OAuth2TokenValidatorResult.success();
       }
       return OAuth2TokenValidatorResult.failure(
-          new OAuth2Error("invalid_token", "Token azp is not authorized", null));
+          new OAuth2Error("invalid_token", "Token client is not authorized", null));
     }
   }
 

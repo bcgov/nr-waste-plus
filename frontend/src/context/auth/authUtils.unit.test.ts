@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
-import { parseToken } from './authUtils';
 import { Role } from '@/types/auth.types';
+
+import { parseToken } from './authUtils';
 
 const idirClaims = {
   identity_provider: 'azureidir',
@@ -46,7 +47,7 @@ describe('parseToken', () => {
   it('maps the bceidbusiness broker to the BCEIDBUSINESS provider label', () => {
     const user = parseToken({
       identity_provider: 'bceidbusiness',
-      idir_username: 'uattest',
+      bceid_username: 'uattest',
       display_name: 'Uat Test',
       email: 'uattest@gov.bc.ca',
       client_roles: ['WASTE_PLUS_SUBMITTER'],

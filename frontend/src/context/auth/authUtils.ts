@@ -52,7 +52,8 @@ const extractClientRoles = (claims: Record<string, unknown> | undefined): string
   const raw = claims?.[CLIENT_ROLES_CLAIM];
   if (!Array.isArray(raw)) return [];
   return raw.filter(
-    (entry): entry is string => typeof entry === 'string' && !entry.startsWith(FAM_BOOKKEEPING_PREFIX),
+    (entry): entry is string =>
+      typeof entry === 'string' && !entry.startsWith(FAM_BOOKKEEPING_PREFIX),
   );
 };
 
@@ -67,7 +68,9 @@ const extractClientRoles = (claims: Record<string, unknown> | undefined): string
  * @param claims Decoded token claims (access-token payload merged over the ID-token profile).
  * @returns The parsed user object, or undefined when claims are absent.
  */
-export const parseToken = (claims: Record<string, unknown> | undefined): FamLoginUser | undefined => {
+export const parseToken = (
+  claims: Record<string, unknown> | undefined,
+): FamLoginUser | undefined => {
   if (!claims) return undefined;
   const displayName = (claims['display_name'] as string) || '';
   const idpProvider = normalizeIdpProvider(claims[IDENTITY_PROVIDER_CLAIM]);
@@ -75,7 +78,8 @@ export const parseToken = (claims: Record<string, unknown> | undefined): FamLogi
   let [lastName, firstName] = hasComma ? displayName.split(', ') : displayName.split(' ');
   if (!hasComma) [lastName, firstName] = [firstName, lastName];
   const sanitizedFirstName = hasComma ? firstName?.split(' ')[0]?.trim() : firstName || '';
-  const userName = (claims['idir_username'] as string) || '';
+  const userName =
+    (claims['idir_username'] as string) || (claims['bceid_username'] as string) || '';
   const email = (claims['email'] as string) || '';
   const clientRoles = extractClientRoles(claims);
   const roles = extractRoles(clientRoles);
