@@ -275,7 +275,7 @@ class JwtPrincipalUtilTest {
 
     Map<String, Object> claims =
         Map.of(
-            "cognito:groups",
+            "client_roles",
             List.of("Viewer_00010040", "Submitter_00012120", "Admin", "District"));
 
     Map<Role, List<String>> result =
@@ -362,12 +362,12 @@ class JwtPrincipalUtilTest {
 
   private static Stream<Arguments> provideGroupsTestData() {
     return Stream.of(
-        Arguments.of(Map.of("cognito:groups", List.of("CLIENT_ADMIN")), Set.of("CLIENT_ADMIN")),
-        Arguments.of(Map.of("cognito:groups", List.of()), Set.of()),
+        Arguments.of(Map.of("client_roles", List.of("CLIENT_ADMIN")), Set.of("CLIENT_ADMIN")),
+        Arguments.of(Map.of("client_roles", List.of()), Set.of()),
         Arguments.of(
             new HashMap<>() {
               {
-                put("cognito:groups", null);
+                put("client_roles", null);
               }
             },
             Set.of()),
@@ -380,25 +380,25 @@ class JwtPrincipalUtilTest {
         Arguments.argumentSet(
             "Concrete role I have",
             Map.of(
-                "cognito:groups",
+                "client_roles",
                 List.of("Viewer_00012120", "Submitter_00012120", "Area", "Admin")),
             Role.AREA,
             true),
         Arguments.argumentSet(
             "Concrete role I don't have",
-            Map.of("cognito:groups", List.of("Submitter_00012120", "Area", "Admin")),
+            Map.of("client_roles", List.of("Submitter_00012120", "Area", "Admin")),
             Role.DISTRICT,
             false),
         Arguments.argumentSet(
             "Abstract role I have",
             Map.of(
-                "cognito:groups",
+                "client_roles",
                 List.of("Viewer_00000111", "Submitter_00012120", "Area", "Admin")),
             Role.VIEWER,
             false),
         Arguments.argumentSet(
             "Abstract role I don't have",
-            Map.of("cognito:groups", List.of("Viewer_00010040", "District")),
+            Map.of("client_roles", List.of("Viewer_00010040", "District")),
             Role.SUBMITTER,
             false));
   }
@@ -408,35 +408,35 @@ class JwtPrincipalUtilTest {
         Arguments.argumentSet(
             "Concrete role I have for client 00012120",
             Map.of(
-                "cognito:groups",
+                "client_roles",
                 List.of("Viewer_00012120", "Submitter_00012120", "Approver_00010040", "Admin")),
             Role.ADMIN,
             "00012120",
             false),
         Arguments.argumentSet(
             "Concrete role I don't have for client 00012120",
-            Map.of("cognito:groups", List.of("Submitter_00012120", "District", "Admin")),
+            Map.of("client_roles", List.of("Submitter_00012120", "District", "Admin")),
             Role.DISTRICT,
             "00012120",
             false),
         Arguments.argumentSet(
             "Abstract role I have for client 00000111",
             Map.of(
-                "cognito:groups",
+                "client_roles",
                 List.of("Viewer_00000111", "Submitter_00012120", "Approver_00010040", "Admin")),
             Role.VIEWER,
             "00000111",
             true),
         Arguments.argumentSet(
             "Abstract role I don't have for client 00000111",
-            Map.of("cognito:groups", List.of("Submitter_00012120", "Approver_00010040")),
+            Map.of("client_roles", List.of("Submitter_00012120", "Approver_00010040")),
             Role.VIEWER,
             "00000111",
             false),
         Arguments.argumentSet(
             "Abstract role I have for client 00000112 that I don't have",
             Map.of(
-                "cognito:groups",
+                "client_roles",
                 List.of("Viewer_00000111", "Submitter_00012120", "Approver_00010040", "Admin")),
             Role.VIEWER,
             "00000112",
@@ -446,16 +446,16 @@ class JwtPrincipalUtilTest {
   private static Stream<Arguments> clients() {
     return Stream.of(
         Arguments.argumentSet(
-            "Only concrete roles", Map.of("cognito:groups", List.of("District")), List.of()),
+            "Only concrete roles", Map.of("client_roles", List.of("District")), List.of()),
         Arguments.argumentSet(
             "Abstract with clients in all",
             Map.of(
-                "cognito:groups",
+                "client_roles",
                 List.of("Submitter_00012120", "Viewer_00010040", "Viewer_00000111")),
             List.of("00010040", "00012120", "00000111")),
         Arguments.argumentSet(
             "Abstract with clients in some",
-            Map.of("cognito:groups", List.of("Submitter_00012120", "Viewer", "Submitter_00000111")),
+            Map.of("client_roles", List.of("Submitter_00012120", "Viewer", "Submitter_00000111")),
             List.of("00012120", "00000111")));
   }
 }

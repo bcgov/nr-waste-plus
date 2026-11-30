@@ -38,9 +38,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
  * alias ({@code idir}, {@code azureidir}, any case) normalizes to the audit string {@code IDIR}.
  * The GUID is case-folded to uppercase wherever it is used as the identity slot ({@code
  * getUserId}); usernames keep the exact case the identity provider issued. Role names are read
- * Keycloak-first from {@code client_roles}, then {@code resource_access.<azp>.roles}, with {@code
- * cognito:groups} retained as a transitional fallback. The Cognito fallback branches are removed in
- * the S3 sweep of the migration.
+ * Keycloak-first from {@code client_roles}, then {@code resource_access.<azp>.roles}.
  */
 @NoArgsConstructor(access = lombok.AccessLevel.PRIVATE)
 public class JwtPrincipalUtil {
@@ -87,9 +85,6 @@ public class JwtPrincipalUtil {
 
   /** Claim naming the authorized party that selects the {@code resource_access} client map. */
   private static final String CLAIM_AZP = "azp";
-
-  /** Legacy Cognito claim carrying group memberships (transitional source of roles). */
-  private static final String CLAIM_COGNITO_GROUPS = "cognito:groups";
 
   /** Prefix of FAM expiry-bookkeeping entries that never represent an application role. */
   private static final String FAM_EXPIRY_PREFIX = "FAM:";
@@ -360,9 +355,8 @@ public class JwtPrincipalUtil {
 
   /**
    * Retrieves the role/group names from the given JwtPrincipal. Roles are resolved Keycloak-first
-   * from {@code client_roles}, then {@code resource_access.<azp>.roles}, with the legacy Cognito
-   * {@code cognito:groups} claim as a transitional fallback. FAM expiry-bookkeeping entries are
-   * ignored.
+   * from {@code client_roles}, then {@code resource_access.<azp>.roles}. FAM expiry-bookkeeping
+   * entries are ignored.
    *
    * @param jwtPrincipal The {@link JwtAuthenticationToken} carrying the token attributes. When no
    *     role claim is present, an empty set is returned.
@@ -377,9 +371,8 @@ public class JwtPrincipalUtil {
 
   /**
    * Retrieves the role/group names from the given JwtPrincipal. Roles are resolved Keycloak-first
-   * from {@code client_roles}, then {@code resource_access.<azp>.roles}, with the legacy Cognito
-   * {@code cognito:groups} claim as a transitional fallback. FAM expiry-bookkeeping entries are
-   * ignored.
+   * from {@code client_roles}, then {@code resource_access.<azp>.roles}. FAM expiry-bookkeeping
+   * entries are ignored.
    *
    * @param jwtPrincipal The {@link Jwt} carrying the claims. When no role claim is present, an
    *     empty set is returned.
@@ -395,8 +388,7 @@ public class JwtPrincipalUtil {
   /**
    * Produce a mapping of {@link Role} to the list of client IDs the principal has for that role.
    *
-   * <p>The role names come from {@code client_roles}, then {@code resource_access.<azp>.roles},
-   * with the legacy Cognito {@code cognito:groups} claim as a transitional fallback.
+   * <p>The role names come from {@code client_roles}, then {@code resource_access.<azp>.roles}.
    *
    * @param jwtPrincipal the JWT containing the role claims
    * @return a map where the key is the role and the value is a list of client ids for that role
@@ -408,8 +400,7 @@ public class JwtPrincipalUtil {
   /**
    * Produce a mapping of {@link Role} to the list of client IDs the principal has for that role.
    *
-   * <p>The role names come from {@code client_roles}, then {@code resource_access.<azp>.roles},
-   * with the legacy Cognito {@code cognito:groups} claim as a transitional fallback.
+   * <p>The role names come from {@code client_roles}, then {@code resource_access.<azp>.roles}.
    *
    * @param jwtPrincipal the authentication token containing the role claims
    * @return a map where the key is the role and the value is a list of client ids for that role
@@ -538,9 +529,9 @@ public class JwtPrincipalUtil {
   }
 
   /**
-   * Resolves the role names carried by a token using the same sources as the authority converter in
-   * {@code Oauth2SecurityCustomizer}: {@code client_roles}, then {@code
-   * resource_access.<azp>.roles}, then the legacy Cognito {@code cognito:groups} claim.
+   * Resolves the role names carried by a token using the Keycloak-first sources: {@code
+   * client_roles}, then {@code resource_access.<azp>.roles}. FAM expiry-bookkeeping entries are
+   * ignored.
    *
    * @param tokenAttributes the JWT claims
    * @return the distinct role names from the first non-empty source, or an empty set
@@ -606,11 +597,7 @@ public class JwtPrincipalUtil {
     if (!clientRoles.isEmpty()) {
       return clientRoles;
     }
-    List<String> resourceAccessRoles = readResourceAccessRoles(claims);
-    if (!resourceAccessRoles.isEmpty()) {
-      return resourceAccessRoles;
-    }
-    return readStringList(claims.get(CLAIM_COGNITO_GROUPS));
+    return readResourceAccessRoles(claims);
   }
 
   private static List<String> readResourceAccessRoles(Map<String, Object> claims) {

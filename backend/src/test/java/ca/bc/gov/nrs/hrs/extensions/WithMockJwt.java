@@ -20,7 +20,7 @@ public @interface WithMockJwt {
   /** The mock subject or username. */
   String value() default "test";
 
-  /** The Cognito groups assigned to the user. */
+  /** The client roles assigned to the user. */
   String[] cognitoGroups() default {};
 
   /** The user's email address. */

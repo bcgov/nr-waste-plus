@@ -5,6 +5,7 @@ import ca.bc.gov.nrs.hrs.dto.base.IdentityProvider;
 import ca.bc.gov.nrs.hrs.dto.base.Role;
 import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -72,6 +73,25 @@ public class JwtPrincipalUtil {
 
   /** Claim carrying the IDP user id in Cognito tokens. */
   private static final String CLAIM_CUSTOM_IDP_USER_ID = "custom:idp_user_id";
+
+  /** Claim carrying the CSS-era FAM client roles (primary source of roles). */
+  private static final String CLAIM_CLIENT_ROLES = "client_roles";
+
+  /** Claim carrying stock-Keycloak per-client role maps (fallback source of roles). */
+  private static final String CLAIM_RESOURCE_ACCESS = "resource_access";
+
+  /** Claim naming the authorized party that selects the {@code resource_access} client map. */
+  private static final String CLAIM_AZP = "azp";
+
+  /** Prefix of FAM expiry-bookkeeping entries that never represent an application role. */
+  private static final String FAM_EXPIRY_PREFIX = "FAM:";
+
+  /**
+   * Prefix of a FAM client scope, e.g. {@code FOREST_CLIENT-00001271} in {@code
+   * WASTE_PLUS_SUBMITTER_FOREST_CLIENT-00001271}. The scope carries the client number after the
+   * prefix and delimiter; the legacy shape {@code WASTE_PLUS_SUBMITTER_00001271} has no prefix.
+   */
+  private static final String FAM_CLIENT_PREFIX = "FOREST_CLIENT";
 
   /** Cognito BCSC broker prefix that normalizes to the {@code BCSC} audit string. */
   private static final String BCSC_BROKER_PREFIX = "ca.bc.gov.flnr.fam.";
@@ -330,17 +350,13 @@ public class JwtPrincipalUtil {
   }
 
   /**
-   * Retrieves a list of groups from the given JwtPrincipal. This method extracts the token
-   * attributes from the provided {@link JwtAuthenticationToken}, then looks for the key
-   * "cognito:groups" in the token attributes. If the value associated with this key is a
-   * {@link List}, the method filters the elements to only include non-null values of type
-   * {@link String}. The resulting list of strings is returned.
+   * Retrieves the role/group names from the given JwtPrincipal. Roles are resolved Keycloak-first
+   * from {@code client_roles}, then {@code resource_access.<azp>.roles}. FAM expiry-bookkeeping
+   * entries are ignored.
    *
-   * @param jwtPrincipal The {@link JwtAuthenticationToken} containing the token attributes. It must
-   *                     have the "cognito:groups" key. If the key does not exist or the value is
-   *                     not a list of strings, an empty list is returned.
-   * @return A list of group names, or an empty list if the key is missing or the value is not a
-   *        list of strings.
+   * @param jwtPrincipal The {@link JwtAuthenticationToken} carrying the token attributes. When no
+   *                     role claim is present, an empty set is returned.
+   * @return the distinct role/group names, or an empty set when no role claim is present
    */
   public static Set<String> getGroups(JwtAuthenticationToken jwtPrincipal) {
     if (jwtPrincipal == null || jwtPrincipal.getTokenAttributes() == null) {
@@ -350,17 +366,13 @@ public class JwtPrincipalUtil {
   }
 
   /**
-   * Retrieves a list of groups from the given JwtPrincipal. This method extracts the token
-   * attributes from the provided {@link Jwt}, then looks for the key "cognito:groups" in the token
-   * attributes. If the value associated with this key is a {@link List}, the method filters the
-   * elements to only include non-null values of type {@link String}. The resulting list of strings
-   * is returned.
+   * Retrieves the role/group names from the given JwtPrincipal. Roles are resolved Keycloak-first
+   * from {@code client_roles}, then {@code resource_access.<azp>.roles}. FAM expiry-bookkeeping
+   * entries are ignored.
    *
-   * @param jwtPrincipal The {@link Jwt} containing the token attributes. It must have the
-   *                     "cognito:groups" key. If the key does not exist or the value is not a list
-   *                     of strings, an empty list is returned.
-   * @return A list of group names, or an empty list if the key is missing or the value is not a
-   *        list of strings.
+   * @param jwtPrincipal The {@link Jwt} carrying the claims. When no role claim is present, an
+   *                     empty set is returned.
+   * @return the distinct role/group names, or an empty set when no role claim is present
    */
   public static Set<String> getGroups(Jwt jwtPrincipal) {
     if (jwtPrincipal == null || jwtPrincipal.getClaims() == null) {
@@ -370,32 +382,24 @@ public class JwtPrincipalUtil {
   }
 
   /**
-   * Retrieves a map of roles from the given Jwt. This method extracts the token attributes from the
-   * provided {@link Jwt}, then looks for the key "cognito:groups" in the token attributes. If the
-   * value associated with this key is a {@link List}, the method filters the elements to only
-   * include non-null values of type {@link String}. The resulting list of strings is then parsed to
-   * get the role-client mapping.
+   * Produce a mapping of {@link Role} to the list of client IDs the principal has for that role.
    *
-   * @param jwtPrincipal The {@link Jwt} containing the token attributes. It must have the
-   *                     "cognito:groups" key. If the key does not exist or the value is not a list
-   *                     of strings, an empty list is returned.
-   * @return A map of Role-Clients mapping, or an empty map
+   * <p>The role names come from {@code client_roles}, then {@code resource_access.<azp>.roles}.
+   *
+   * @param jwtPrincipal the JWT containing the role claims
+   * @return a map where the key is the role and the value is a list of client ids for that role
    */
   public static Map<Role, List<String>> getRoles(Jwt jwtPrincipal) {
     return getClaimGroups(getGroups(jwtPrincipal));
   }
 
   /**
-   * Retrieves a map of roles from the given Jwt. This method extracts the token attributes from the
-   * provided {@link Jwt}, then looks for the key "cognito:groups" in the token attributes. If the
-   * value associated with this key is a {@link List}, the method filters the elements to only
-   * include non-null values of type {@link String}. The resulting list of strings is then parsed to
-   * get the role-client mapping.
+   * Produce a mapping of {@link Role} to the list of client IDs the principal has for that role.
    *
-   * @param jwtPrincipal The {@link JwtAuthenticationToken} containing the token attributes. It must
-   *                     have the "cognito:groups" key. If the key does not exist or the value is
-   *                     not a list of strings, an empty list is returned.
-   * @return A map of Role-Clients mapping, or an empty map
+   * <p>The role names come from {@code client_roles}, then {@code resource_access.<azp>.roles}.
+   *
+   * @param jwtPrincipal the authentication token containing the role claims
+   * @return a map where the key is the role and the value is a list of client ids for that role
    */
   public static Map<Role, List<String>> getRoles(JwtAuthenticationToken jwtPrincipal) {
     return getClaimGroups(getGroups(jwtPrincipal));
@@ -514,19 +518,16 @@ public class JwtPrincipalUtil {
     return IdentityProvider.fromClaim(getProvider(jwtPrincipal)).orElseThrow();
   }
 
+  /**
+   * Resolves the role names carried by a token using the Keycloak-first sources: {@code
+   * client_roles}, then {@code resource_access.<azp>.roles}. FAM expiry-bookkeeping entries are
+   * ignored.
+   *
+   * @param tokenAttributes the JWT claims
+   * @return the distinct role names from the first non-empty source, or an empty set
+   */
   private static Set<String> getClaimGroups(Map<String, Object> tokenAttributes) {
-    Object groups = tokenAttributes.get("cognito:groups");
-
-    if (groups instanceof List) {
-      return ((List<?>) groups)
-          .stream()
-          .filter(Objects::nonNull)
-          .filter(String.class::isInstance)
-          .map(String.class::cast)
-          .collect(Collectors.toSet());
-    }
-
-    return Collections.emptySet();
+    return new HashSet<>(readClaimRoles(tokenAttributes));
   }
 
   private static Map<Role, List<String>> getClaimGroups(Set<String> groups) {
@@ -535,25 +536,80 @@ public class JwtPrincipalUtil {
     }
 
     return groups.stream()
-        //Removing prefix
+        // Removing prefix
         .map(roleStr -> roleStr.replace("WASTE_PLUS_", StringUtils.EMPTY))
-        .map(roleStr -> {
-          String[] parts = roleStr.split("_", 2);
-          Role r = Role.fromValue(parts[0]);
-          if (r == null) {
-            return null;
-          }
-          String client = parts.length > 1 ? parts[1] : null;
-          return new java.util.AbstractMap.SimpleEntry<>(r, client);
-        })
+        .map(
+            roleStr -> {
+              String[] parts = roleStr.split("_", 2);
+              Role r = Role.fromValue(parts[0]);
+              if (r == null) {
+                return null;
+              }
+              String client = parts.length > 1 ? normalizeClientSuffix(parts[1]) : null;
+              return new java.util.AbstractMap.SimpleEntry<>(r, client);
+            })
         .filter(Objects::nonNull)
-        .collect(Collectors.groupingBy(
-            java.util.AbstractMap.SimpleEntry::getKey,
-            Collectors.mapping(
-                java.util.AbstractMap.SimpleEntry::getValue,
-                Collectors.filtering(Objects::nonNull, Collectors.toList())
-            )
-        ));
+        .collect(
+            Collectors.groupingBy(
+                java.util.AbstractMap.SimpleEntry::getKey,
+                Collectors.mapping(
+                    java.util.AbstractMap.SimpleEntry::getValue,
+                    Collectors.filtering(Objects::nonNull, Collectors.toList()))));
+  }
+
+  /**
+   * Reduces a FAM client scope to its bare client number while leaving legacy role suffixes alone.
+   *
+   * <p>{@code FOREST_CLIENT-00001271} and {@code FOREST_CLIENT_00001271} both become {@code
+   * 00001271}; {@code 00001271} and district codes such as {@code DKM} are returned unchanged. A
+   * FAM scope with a missing or non-numeric client yields no client so authorization never invents
+   * one from a malformed role name.
+   *
+   * @param suffix the role-name portion after the role prefix
+   * @return the client number, or {@code null} when a FAM scope has no usable client
+   */
+  private static String normalizeClientSuffix(String suffix) {
+    if (suffix == null || StringUtils.equalsIgnoreCase(suffix, FAM_CLIENT_PREFIX)) {
+      return null;
+    }
+    for (String delimiter : List.of("-", "_")) {
+      String famPrefix = FAM_CLIENT_PREFIX + delimiter;
+      if (StringUtils.startsWithIgnoreCase(suffix, famPrefix)) {
+        String clientNumber = suffix.substring(famPrefix.length());
+        return StringUtils.isNumeric(clientNumber) ? clientNumber : null;
+      }
+    }
+    return suffix;
+  }
+
+  private static List<String> readClaimRoles(Map<String, Object> claims) {
+    List<String> clientRoles = readStringList(claims.get(CLAIM_CLIENT_ROLES));
+    if (!clientRoles.isEmpty()) {
+      return clientRoles;
+    }
+    return readResourceAccessRoles(claims);
+  }
+
+  private static List<String> readResourceAccessRoles(Map<String, Object> claims) {
+    if (!(claims.get(CLAIM_RESOURCE_ACCESS) instanceof Map<?, ?> resourceAccess)) {
+      return List.of();
+    }
+    String azp = Objects.toString(claims.get(CLAIM_AZP), null);
+    if (!(resourceAccess.get(azp) instanceof Map<?, ?> client)) {
+      return List.of();
+    }
+    return readStringList(client.get("roles"));
+  }
+
+  private static List<String> readStringList(Object claim) {
+    if (!(claim instanceof List<?> entries)) {
+      return List.of();
+    }
+    return entries.stream()
+        .filter(String.class::isInstance)
+        .map(String.class::cast)
+        .filter(role -> !role.startsWith(FAM_EXPIRY_PREFIX))
+        .toList();
   }
 
   /**

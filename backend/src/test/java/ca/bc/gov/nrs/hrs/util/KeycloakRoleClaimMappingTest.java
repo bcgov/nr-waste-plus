@@ -21,8 +21,7 @@ import org.springframework.security.oauth2.server.resource.authentication.JwtAut
 
 /**
  * Pins the CSS/Keycloak role-claim mapping used by the reporting-unit route gate and client
- * scoping. Roles come from {@code client_roles} first, then {@code resource_access.<azp>.roles},
- * with the legacy Cognito {@code cognito:groups} claim retained as a transitional fallback.
+ * scoping. Roles come from {@code client_roles} first, then {@code resource_access.<azp>.roles}.
  * Identity-provider aliases are the ones the frontend maps in {@code authUtils.ts}: {@code
  * azureidir}/{@code idir} and {@code bceidbusiness}.
  */
@@ -73,50 +72,18 @@ class KeycloakRoleClaimMappingTest {
   }
 
   @Test
-  @DisplayName("legacy cognito:groups still resolves when no Keycloak role claim is present")
-  void shouldKeepLegacyCognitoGroupsFallback() {
-    Map<String, Object> claims = new LinkedHashMap<>();
-    claims.put(CLAIM_IDENTITY_PROVIDER, "bceidbusiness");
-    claims.put("cognito:groups", List.of("WASTE_PLUS_SUBMITTER_00010040"));
-    Jwt token = jwt(claims);
-
-    assertThat(JwtPrincipalUtil.getGroups(token))
-        .containsExactly("WASTE_PLUS_SUBMITTER_00010040");
-    assertThat(JwtPrincipalUtil.getRoles(token))
-        .containsEntry(Role.SUBMITTER, List.of("00010040"));
-    assertThat(JwtPrincipalUtil.getIdentityProvider(token))
-        .isEqualTo(IdentityProvider.BUSINESS_BCEID);
-  }
-
-  @Test
-  @DisplayName("client_roles takes precedence over resource_access and cognito:groups")
-  void shouldPreferClientRolesOverOtherSources() {
+  @DisplayName("client_roles takes precedence over resource_access")
+  void shouldPreferClientRolesOverResourceAccess() {
     Map<String, Object> claims = idirAccessTokenClaims();
     claims.put("azp", "waste-plus");
     claims.put(CLAIM_CLIENT_ROLES, List.of("WASTE_PLUS_ADMIN"));
     claims.put(
         CLAIM_RESOURCE_ACCESS,
         Map.of("waste-plus", Map.of("roles", List.of("WASTE_PLUS_VIEWER_00010040"))));
-    claims.put("cognito:groups", List.of("WASTE_PLUS_AREA"));
     Jwt token = jwt(claims);
 
     assertThat(JwtPrincipalUtil.getGroups(token)).containsExactly("WASTE_PLUS_ADMIN");
     assertThat(JwtPrincipalUtil.getRoles(token)).containsOnlyKeys(Role.ADMIN);
-  }
-
-  @Test
-  @DisplayName("resource_access takes precedence over cognito:groups")
-  void shouldPreferResourceAccessOverCognitoGroups() {
-    Map<String, Object> claims = idirAccessTokenClaims();
-    claims.put("azp", "waste-plus");
-    claims.put(
-        CLAIM_RESOURCE_ACCESS,
-        Map.of("waste-plus", Map.of("roles", List.of("WASTE_PLUS_AREA"))));
-    claims.put("cognito:groups", List.of("WASTE_PLUS_VIEWER_00010040"));
-    Jwt token = jwt(claims);
-
-    assertThat(JwtPrincipalUtil.getGroups(token)).containsExactly("WASTE_PLUS_AREA");
-    assertThat(JwtPrincipalUtil.getRoles(token)).containsOnlyKeys(Role.AREA);
   }
 
   @Test

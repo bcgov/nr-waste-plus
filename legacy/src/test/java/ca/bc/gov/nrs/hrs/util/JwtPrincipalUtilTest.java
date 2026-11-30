@@ -291,7 +291,7 @@ class JwtPrincipalUtilTest {
 
     Map<String, Object> claims =
         Map.of(
-            "cognito:groups", List.of(
+            "client_roles", List.of(
                 "Viewer_00010040",
                 "Submitter_00012120",
                 "Admin",
@@ -415,7 +415,7 @@ class JwtPrincipalUtilTest {
   @Test
   @DisplayName("getGroups should filter non-string claims from a Jwt")
   void shouldGetGroupsFromJwt() {
-    Map<String, Object> claims = Map.of("cognito:groups", List.of("Viewer_00001271", 42));
+    Map<String, Object> claims = Map.of("client_roles", List.of("Viewer_00001271", 42));
 
     assertThat(JwtPrincipalUtil.getGroups(createJwt(claims)))
         .containsExactly("Viewer_00001271");
@@ -482,12 +482,12 @@ class JwtPrincipalUtilTest {
 
   private static Stream<Arguments> provideGroupsTestData() {
     return Stream.of(
-        Arguments.of(Map.of("cognito:groups", List.of("CLIENT_ADMIN")), Set.of("CLIENT_ADMIN")),
-        Arguments.of(Map.of("cognito:groups", List.of()), Set.of()),
+        Arguments.of(Map.of("client_roles", List.of("CLIENT_ADMIN")), Set.of("CLIENT_ADMIN")),
+        Arguments.of(Map.of("client_roles", List.of()), Set.of()),
         Arguments.of(
             new HashMap<>() {
               {
-                put("cognito:groups", null);
+                put("client_roles", null);
               }
             },
             Set.of()),
@@ -501,7 +501,7 @@ class JwtPrincipalUtilTest {
             Arguments.argumentSet(
                 "Concrete role I have",
                 Map.of(
-                    "cognito:groups", List.of(
+                    "client_roles", List.of(
                         "Viewer_00012120",
                         "Submitter_00012120",
                         "Area",
@@ -514,7 +514,7 @@ class JwtPrincipalUtilTest {
             Arguments.argumentSet(
                 "Concrete role I don't have",
                 Map.of(
-                    "cognito:groups", List.of(
+                    "client_roles", List.of(
                         "Submitter_00012120",
                         "Area",
                         "Admin"
@@ -526,7 +526,7 @@ class JwtPrincipalUtilTest {
             Arguments.argumentSet(
                 "Abstract role I have",
                 Map.of(
-                    "cognito:groups", List.of(
+                    "client_roles", List.of(
                         "Viewer_00000111",
                         "Submitter_00012120",
                         "Area",
@@ -539,7 +539,7 @@ class JwtPrincipalUtilTest {
             Arguments.argumentSet(
                 "Abstract role I don't have",
                 Map.of(
-                    "cognito:groups", List.of(
+                    "client_roles", List.of(
                         "Viewer_00010040",
                         "District"
                     )
@@ -556,7 +556,7 @@ class JwtPrincipalUtilTest {
             Arguments.argumentSet(
                 "Concrete role I have for client 00012120",
                 Map.of(
-                    "cognito:groups", List.of(
+                    "client_roles", List.of(
                         "Viewer_00012120",
                         "Submitter_00012120",
                         "Approver_00010040",
@@ -570,7 +570,7 @@ class JwtPrincipalUtilTest {
             Arguments.argumentSet(
                 "Concrete role I don't have for client 00012120",
                 Map.of(
-                    "cognito:groups", List.of(
+                    "client_roles", List.of(
                         "Submitter_00012120",
                         "District",
                         "Admin"
@@ -583,7 +583,7 @@ class JwtPrincipalUtilTest {
             Arguments.argumentSet(
                 "Abstract role I have for client 00000111",
                 Map.of(
-                    "cognito:groups", List.of(
+                    "client_roles", List.of(
                         "Viewer_00000111",
                         "Submitter_00012120",
                         "Approver_00010040",
@@ -597,7 +597,7 @@ class JwtPrincipalUtilTest {
             Arguments.argumentSet(
                 "Abstract role I don't have for client 00000111",
                 Map.of(
-                    "cognito:groups", List.of(
+                    "client_roles", List.of(
                         "Submitter_00012120",
                         "Approver_00010040"
                     )
@@ -609,7 +609,7 @@ class JwtPrincipalUtilTest {
             Arguments.argumentSet(
                 "Abstract role I have for client 00000112 that I don't have",
                 Map.of(
-                    "cognito:groups", List.of(
+                    "client_roles", List.of(
                         "Viewer_00000111",
                         "Submitter_00012120",
                         "Approver_00010040",
@@ -629,7 +629,7 @@ class JwtPrincipalUtilTest {
             Arguments.argumentSet(
                 "Only concrete roles",
                 Map.of(
-                    "cognito:groups", List.of(
+                    "client_roles", List.of(
                         "District"
                     )
                 ),
@@ -638,7 +638,7 @@ class JwtPrincipalUtilTest {
             Arguments.argumentSet(
                 "Abstract with clients in all",
                 Map.of(
-                    "cognito:groups", List.of(
+                    "client_roles", List.of(
                         "Submitter_00012120",
                         "Viewer_00010040",
                         "Viewer_00000111"
@@ -649,7 +649,7 @@ class JwtPrincipalUtilTest {
             Arguments.argumentSet(
                 "Abstract with clients in some",
                 Map.of(
-                    "cognito:groups", List.of(
+                    "client_roles", List.of(
                         "Submitter_00012120",
                         "Viewer",
                         "Submitter_00000111"
@@ -672,7 +672,7 @@ class JwtPrincipalUtilTest {
     Map<String, Object> claims = new HashMap<>();
     claims.put("custom:idp_name", "idir");
     claims.put("custom:idp_username", "idir_user");
-    claims.put("cognito:groups", List.of("WASTE_PLUS_Submitter_00001271"));
+    claims.put("client_roles", List.of("WASTE_PLUS_Submitter_00001271"));
 
     // Act
     List<String> result = JwtPrincipalUtil.getClientListFromJwt(createJwt(claims));
@@ -689,7 +689,7 @@ class JwtPrincipalUtilTest {
     claims.put("custom:idp_name", "bceidbusiness");
     claims.put("custom:idp_username", "bceid_user");
     claims.put(
-        "cognito:groups",
+        "client_roles",
         List.of("WASTE_PLUS_Submitter_00001271", "WASTE_PLUS_Viewer_00002222")
     );
 
@@ -707,7 +707,7 @@ class JwtPrincipalUtilTest {
     Map<String, Object> claims = new HashMap<>();
     claims.put("custom:idp_name", "bceidbusiness");
     claims.put("custom:idp_username", "bceid_user");
-    claims.put("cognito:groups", List.of());
+    claims.put("client_roles", List.of());
 
     // Act
     List<String> result = JwtPrincipalUtil.getClientListFromJwt(createJwt(claims));
@@ -726,7 +726,7 @@ class JwtPrincipalUtilTest {
     Map<String, Object> claims = new HashMap<>();
     claims.put("custom:idp_name", "bceidbusiness");
     claims.put("custom:idp_username", "bceid_user");
-    // no cognito:groups claim present
+    // no role claim present
 
     // Act
     List<String> result = JwtPrincipalUtil.getClientListFromJwt(createJwt(claims));

@@ -54,9 +54,6 @@ import org.springframework.web.bind.annotation.ResponseBody;
  * D-006): authorities must come from {@code client_roles} (CSS-era FAM) with {@code
  * resource_access.<azp>.roles} as the fallback source, and {@code FAM:} expiry bookkeeping entries
  * must never become authorities.
- *
- * <p>All tests here are expected to fail against the current converter, which reads only {@code
- * cognito:groups}.
  */
 @WebMvcTest(controllers = KeycloakRolesFilterChainSecurityTest.AuthorityProbeController.class)
 @ContextConfiguration(

@@ -123,7 +123,7 @@ public class WithMockJwtSecurityContextFactory implements WithSecurityContextFac
    * Creates the claims map used by the mock JWT.
    *
    * @param value the token subject
-   * @param cognitoGroups the Cognito groups claim
+   * @param roles the client roles claim
    * @param idp the identity provider claim
    * @param displayName the display name claim
    * @param email the email claim
@@ -131,14 +131,14 @@ public class WithMockJwtSecurityContextFactory implements WithSecurityContextFac
    */
   public static Map<String, Object> createClaims(
       String value,
-      List<String> cognitoGroups,
+      List<String> roles,
       String idp,
       String displayName,
       String email
   ) {
     Map<String, Object> claims = new HashMap<>();
     claims.put("sub", value);
-    claims.put("cognito:groups", cognitoGroups);
+    claims.put("client_roles", roles);
     claims.put("custom:idp_name", idp);
     claims.put("custom:idp_username", value);
     claims.put("custom:idp_display_name", displayName);

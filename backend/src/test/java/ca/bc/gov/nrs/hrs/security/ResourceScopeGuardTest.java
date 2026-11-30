@@ -486,7 +486,7 @@ class ResourceScopeGuardTest {
           Jwt.withTokenValue("token")
               .header("alg", "none")
               .subject("user-no-idp")
-              .claim("cognito:groups", List.of("WASTE_PLUS_ADMIN"))
+              .claim("client_roles", List.of("WASTE_PLUS_ADMIN"))
               .build();
 
       assertThatThrownBy(() -> guard.verify(jwt, RU_ID, "GET"))

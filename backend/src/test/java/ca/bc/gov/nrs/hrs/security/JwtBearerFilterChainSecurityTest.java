@@ -410,7 +410,7 @@ class JwtBearerFilterChainSecurityTest {
             .subject("synthetic-subject")
             .issuedAt(expiresAt.isBefore(Instant.now()) ? expiresAt.minusSeconds(120) : Instant.now())
             .expiresAt(expiresAt)
-            .claim("cognito:groups", groups);
+            .claim("client_roles", groups);
     if (idp != null) {
       claims.claim("custom:idp_name", idp);
     }

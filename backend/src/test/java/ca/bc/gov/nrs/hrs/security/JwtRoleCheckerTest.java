@@ -212,8 +212,8 @@ class JwtRoleCheckerTest {
     }
 
     @Test
-    @DisplayName("legacy cognito:groups token still passes the route gate")
-    void legacyCognitoGroupsTokenIsValid() {
+    @DisplayName("BCeID token with client_roles still passes the route gate")
+    void bceidClientRolesTokenIsValid() {
       Jwt token =
           WithMockJwtSecurityContextFactory.createJwt(
               "legacy_user",
