@@ -75,6 +75,8 @@ class Oauth2SecurityCustomizerRoleTest {
     assertThat(converter.convert(jwt(Map.of(
         "identity_provider", "idir",
         "azp", "waste-plus",
-        "resource_access", Map.of("waste-plus", Map.of("roles", "bad"))))).getAuthorities()).isEmpty();
+        "resource_access", Map.of("waste-plus", Map.of("roles", "bad")))))
+        .getAuthorities())
+        .isEmpty();
   }
 }
