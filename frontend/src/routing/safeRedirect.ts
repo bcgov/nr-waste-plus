@@ -8,6 +8,7 @@
  * - not a path-only URL (must start with `/` but not `//`)
  * - an absolute URL whose origin differs from the current origin
  *   (open-redirect protection)
+ * - a path the URL parser collapses to a protocol-relative target (see below)
  * - the `/dashboard` path (loop guard — the redirect logic is mounted on
  *   `/dashboard` itself)
  *
@@ -21,7 +22,16 @@ export const getSafeRedirectTarget = (value: string | null): string | null => {
     const parsed = new URL(value, globalThis.location.origin);
     if (parsed.origin !== globalThis.location.origin) return null;
     if (parsed.pathname === '/dashboard') return null;
-    return `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    const target = `${parsed.pathname}${parsed.search}${parsed.hash}`;
+    // The URL parser collapses dot segments, so "/.//evil.example" resolves to
+    // the path "//evil.example" while the parsed origin still matches the
+    // current one. A protocol-relative target leaves the origin once the
+    // browser resolves it, so the reconstructed path must keep exactly one
+    // leading slash.
+    if (!target.startsWith('/') || target.startsWith('//') || target.startsWith('/\\')) {
+      return null;
+    }
+    return target;
   } catch {
     return null;
   }

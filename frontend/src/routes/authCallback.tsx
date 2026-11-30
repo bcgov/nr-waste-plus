@@ -3,6 +3,7 @@ import { createFileRoute, useNavigate } from '@tanstack/react-router';
 import { useEffect, useRef } from 'react';
 
 import { clearPersistedRedirect, readPersistedRedirect } from '@/routing/redirectStorage';
+import { getSafeRedirectTarget } from '@/routing/safeRedirect';
 import { completeSignIn } from '@/services/keycloak';
 import { navigateTo } from '@/utils/navigation';
 
@@ -30,20 +31,11 @@ function AuthCallback() {
         await completeSignIn();
         const persisted = readPersistedRedirect();
         // Storage is writable by page scripts — never let a tampered value
-        // turn the callback into an off-origin redirect. Parse against the
-        // current origin so backslash-normalized paths like "/\\evil.example"
-        // cannot escape to another host.
-        let target = '/dashboard';
-        if (persisted) {
-          try {
-            const url = new URL(persisted, globalThis.location.origin);
-            if (url.origin === globalThis.location.origin) {
-              target = `${url.pathname}${url.search}${url.hash}` || '/dashboard';
-            }
-          } catch {
-            target = '/dashboard';
-          }
-        }
+        // turn the callback into an off-origin redirect.
+        // `getSafeRedirectTarget` accepts only same-origin, path-only targets
+        // and rejects paths the URL parser would collapse to a
+        // protocol-relative URL.
+        const target = getSafeRedirectTarget(persisted) ?? '/dashboard';
         clearPersistedRedirect();
         // Full-page navigation: the mounted AuthProvider evaluated before the
         // exchange stored the user, so a SPA navigate would leave stale state.
