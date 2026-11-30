@@ -60,6 +60,7 @@ jobs:
           scan-type: "fs"
           scanners: "vuln,secret,misconfig"
           severity: "CRITICAL,HIGH"
+          skip-files: "frontend/stub/__files/oidc/session-bceid.json,frontend/stub/__files/oidc/session-idir.json,frontend/stub/__files/oidc/token-bceid.json,frontend/stub/__files/oidc/token-idir.json"
 
       - name: Upload Trivy scan results to GitHub Security tab
         uses: github/codeql-action/upload-sarif@v4
