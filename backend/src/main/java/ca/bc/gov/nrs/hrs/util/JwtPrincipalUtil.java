@@ -123,7 +123,8 @@ public class JwtPrincipalUtil {
    * Retrieves the user ID from the given Jwt principal.
    *
    * @param principal Jwt object from which the user ID is to be extracted.
-   * @return The user ID prefixed with the provider and a backslash, or an empty string if absent.
+   * @return The user ID prefixed with the provider and a backslash, or an empty string if
+   *     absent.
    */
   public static String getUserId(Jwt principal) {
     return getUserIdValue(principal.getClaims());

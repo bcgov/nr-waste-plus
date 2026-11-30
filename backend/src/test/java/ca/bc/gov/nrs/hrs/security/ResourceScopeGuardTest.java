@@ -421,7 +421,7 @@ class ResourceScopeGuardTest {
               .build();
 
       Set<String> districts = guard.extractAssignedDistricts(customClaimJwt);
-      assertThat(districts).doesNotContain("DCC");
+      assertThat(districts).isEmpty();
     }
   }
 
