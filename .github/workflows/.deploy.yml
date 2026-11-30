@@ -21,7 +21,7 @@ on:
         default: ""
         type: string
       zone:
-        description: Cognito environment; dev, test or prod
+        description: Deployment zone; dev, test or prod
         default: "dev"
         type: string
       oracledb-port:

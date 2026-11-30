@@ -16,7 +16,7 @@ import org.springframework.stereotype.Component;
  *
  * <p>When the JWT is an ID token the structured user id from {@link
  * JwtPrincipalUtil#getUserId(Jwt)} (e.g. {@code IDIR/username}) is used. When the JWT is an access
- * token those claims may be absent, so the auditor falls back to the raw Cognito {@code sub} claim
+ * token those claims may be absent, so the auditor falls back to the standard OIDC {@code sub} claim
  * to ensure audit columns are always populated.
  */
 @Component

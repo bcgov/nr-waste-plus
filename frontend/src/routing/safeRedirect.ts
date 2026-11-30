@@ -40,7 +40,7 @@ export const getSafeRedirectTarget = (value: string | null): string | null => {
 /**
  * Returns `true` when the URL search string contains both OAuth `code` and
  * `state` parameters, indicating the browser has just returned from the
- * Cognito auth flow.
+ * OIDC auth flow.
  *
  * @param searchStr - The raw URL search string (e.g. `?code=abc&state=xyz`).
  * @returns `true` if the params look like an OAuth callback.
