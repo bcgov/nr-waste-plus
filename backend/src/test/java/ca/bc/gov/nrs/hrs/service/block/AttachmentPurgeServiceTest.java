@@ -14,9 +14,11 @@ import ca.bc.gov.nrs.hrs.dto.block.AttachmentStatus;
 import ca.bc.gov.nrs.hrs.entity.block.BlockAttachmentEntity;
 import ca.bc.gov.nrs.hrs.provider.objectstorage.ObjectStorageProvider;
 import ca.bc.gov.nrs.hrs.repository.block.BlockAttachmentRepository;
+import ca.bc.gov.nrs.hrs.service.block.AttachmentPurgeService.PurgeBatchResult;
 import java.time.Instant;
 import java.util.Collections;
 import java.util.List;
+import java.util.Set;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
@@ -113,6 +115,55 @@ class AttachmentPurgeServiceTest {
 
     assertThat(purged).isZero();
     verify(attachmentRepository, never()).delete(staleAttachment);
+  }
+
+  @Test
+  @DisplayName("Purges soft-deleted finalized attachment and deletes permanent storage object")
+  void purgeSoftDeletedBatch_purgesDeletedFinalizedRowAndStorageObject() {
+    BlockAttachmentEntity softDeleted = new BlockAttachmentEntity();
+    softDeleted.setId(202L);
+    softDeleted.setBlockId(2L);
+    softDeleted.setObjectKey("hrs/block/2/attachment/202/final-map.pdf");
+    softDeleted.setStatus(AttachmentStatus.FINALIZED.name());
+    softDeleted.setScanStatus(AttachmentScanStatus.CLEAN.name());
+    softDeleted.setDeleted(true);
+
+    given(attachmentRepository.findByDeletedTrueOrderByUpdatedAtAsc(any(Pageable.class)))
+        .willReturn(List.of(softDeleted));
+
+    PurgeBatchResult result = purgeService.purgeSoftDeletedBatch(100, Set.of());
+
+    assertThat(result.purgedCount()).isEqualTo(1);
+    assertThat(result.fetchedCount()).isEqualTo(1);
+    assertThat(result.failedIds()).isEmpty();
+    verify(objectStorage).deleteObject("hrs/block/2/attachment/202/final-map.pdf");
+    verify(attachmentRepository).delete(softDeleted);
+  }
+
+  @Test
+  @DisplayName("Retains soft-deleted row and returns failed ID when storage deletion fails")
+  void purgeSoftDeletedBatch_whenStorageFails_retainsDbRecordAndReturnsFailedId() {
+    BlockAttachmentEntity softDeleted = new BlockAttachmentEntity();
+    softDeleted.setId(203L);
+    softDeleted.setBlockId(2L);
+    softDeleted.setObjectKey("hrs/block/2/attachment/203/final-map.pdf");
+    softDeleted.setStatus(AttachmentStatus.FINALIZED.name());
+    softDeleted.setDeleted(true);
+
+    given(
+            attachmentRepository.findByDeletedTrueAndIdNotInOrderByUpdatedAtAsc(
+                eq(Set.of(99L)), any(Pageable.class)))
+        .willReturn(List.of(softDeleted));
+    doThrow(new RuntimeException("S3 timeout"))
+        .when(objectStorage)
+        .deleteObject("hrs/block/2/attachment/203/final-map.pdf");
+
+    PurgeBatchResult result = purgeService.purgeSoftDeletedBatch(100, Set.of(99L));
+
+    assertThat(result.purgedCount()).isZero();
+    assertThat(result.fetchedCount()).isEqualTo(1);
+    assertThat(result.failedIds()).containsExactly(203L);
+    verify(attachmentRepository, never()).delete(softDeleted);
   }
 
   @Test
