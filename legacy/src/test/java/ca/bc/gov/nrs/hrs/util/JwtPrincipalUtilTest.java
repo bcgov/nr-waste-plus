@@ -745,4 +745,106 @@ class JwtPrincipalUtilTest {
     // Assert
     assertThat(result).containsExactly("NOCLIENT");
   }
+
+  @Test
+  @DisplayName("hasPrivilegedCreateRole returns true for area, district, and admin roles")
+  void shouldDetectPrivilegedCreateRoles() {
+    Jwt areaJwt = createJwt(Map.of(
+        "identity_provider", "idir",
+        "idir_username", "area",
+        "client_roles", List.of("WASTE_PLUS_AREA_00001000")));
+    Jwt districtJwt = createJwt(Map.of(
+        "identity_provider", "idir",
+        "idir_username", "district",
+        "client_roles", List.of("WASTE_PLUS_DISTRICT_DCC")));
+    Jwt adminJwt = createJwt(Map.of(
+        "identity_provider", "idir",
+        "idir_username", "admin",
+        "client_roles", List.of("WASTE_PLUS_ADMIN")));
+    Jwt viewerJwt = createJwt(Map.of(
+        "identity_provider", "idir",
+        "idir_username", "viewer",
+        "client_roles", List.of("WASTE_PLUS_VIEWER_00001000")));
+
+    assertThat(JwtPrincipalUtil.hasPrivilegedCreateRole(areaJwt)).isTrue();
+    assertThat(JwtPrincipalUtil.hasPrivilegedCreateRole(districtJwt)).isTrue();
+    assertThat(JwtPrincipalUtil.hasPrivilegedCreateRole(adminJwt)).isTrue();
+    assertThat(JwtPrincipalUtil.hasPrivilegedCreateRole(viewerJwt)).isFalse();
+  }
+
+  @Test
+  @DisplayName("getRoles handles FAM client scope normalization and invalid scope")
+  void shouldNormalizeFamClientScopes() {
+    Map<String, Object> claims = new HashMap<>();
+    claims.put("identity_provider", "bceidbusiness");
+    claims.put("bceid_username", "bceid_user");
+    claims.put("client_roles", List.of(
+        "WASTE_PLUS_SUBMITTER_FOREST_CLIENT-00001271",
+        "WASTE_PLUS_SUBMITTER_FOREST_CLIENT_00002222",
+        "WASTE_PLUS_SUBMITTER_FOREST_CLIENT-abc",
+        "WASTE_PLUS_SUBMITTER_FOREST_CLIENT",
+        "WASTE_PLUS_VIEWER_00009999"));
+
+    Map<Role, List<String>> roles = JwtPrincipalUtil.getRoles(createJwt(claims));
+
+    assertThat(roles.get(Role.SUBMITTER)).containsExactlyInAnyOrder("00001271", "00002222");
+    assertThat(roles.get(Role.VIEWER)).containsExactly("00009999");
+  }
+
+  @Test
+  @DisplayName("getRoles falls back to resource_access when client_roles missing or empty")
+  void shouldReadRolesFromResourceAccess() {
+    Map<String, Object> noClientRoles = new HashMap<>();
+    noClientRoles.put("identity_provider", "idir");
+    noClientRoles.put("idir_username", "idir_user");
+    noClientRoles.put("azp", "waste-plus");
+    noClientRoles.put("resource_access", Map.of(
+        "waste-plus", Map.of("roles", List.of("WASTE_PLUS_VIEWER_00001000"))));
+
+    Map<String, Object> emptyClientRoles = new HashMap<>(noClientRoles);
+    emptyClientRoles.put("client_roles", List.of());
+
+    assertThat(JwtPrincipalUtil.getRoles(createJwt(noClientRoles)).get(Role.VIEWER))
+        .containsExactly("00001000");
+    assertThat(JwtPrincipalUtil.getRoles(createJwt(emptyClientRoles)).get(Role.VIEWER))
+        .containsExactly("00001000");
+  }
+
+  @Test
+  @DisplayName("getRoles returns empty for malformed resource_access structures")
+  void shouldHandleMalformedResourceAccess() {
+    Map<String, Object> notMap = new HashMap<>();
+    notMap.put("identity_provider", "idir");
+    notMap.put("idir_username", "idir_user");
+    notMap.put("resource_access", "bad");
+
+    Map<String, Object> clientNotMap = new HashMap<>();
+    clientNotMap.put("identity_provider", "idir");
+    clientNotMap.put("idir_username", "idir_user");
+    clientNotMap.put("azp", "waste-plus");
+    clientNotMap.put("resource_access", Map.of("waste-plus", "bad"));
+
+    Map<String, Object> rolesNotList = new HashMap<>();
+    rolesNotList.put("identity_provider", "idir");
+    rolesNotList.put("idir_username", "idir_user");
+    rolesNotList.put("azp", "waste-plus");
+    rolesNotList.put("resource_access", Map.of("waste-plus", Map.of("roles", "bad")));
+
+    assertThat(JwtPrincipalUtil.getRoles(createJwt(notMap))).isEmpty();
+    assertThat(JwtPrincipalUtil.getRoles(createJwt(clientNotMap))).isEmpty();
+    assertThat(JwtPrincipalUtil.getRoles(createJwt(rolesNotList))).isEmpty();
+  }
+
+  @Test
+  @DisplayName("getName uses display_name when given/family names are missing for non-bceid")
+  void shouldUseDisplayNameWhenNamesMissing() {
+    Map<String, Object> claims = new HashMap<>();
+    claims.put("identity_provider", "idir");
+    claims.put("idir_username", "idir_user");
+    claims.put("given_name", "");
+    claims.put("family_name", "");
+    claims.put("display_name", "Doe, John");
+
+    assertThat(JwtPrincipalUtil.getName(createJwt(claims))).isEqualTo("John Doe");
+  }
 }

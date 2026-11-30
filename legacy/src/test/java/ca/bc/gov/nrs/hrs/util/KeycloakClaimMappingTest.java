@@ -3,7 +3,6 @@ package ca.bc.gov.nrs.hrs.util;
 import static ca.bc.gov.nrs.hrs.util.KeycloakJwtFixtures.BCEID_BUSINESS_GUID_ISSUED;
 import static ca.bc.gov.nrs.hrs.util.KeycloakJwtFixtures.BCEID_BUSINESS_NAME_ISSUED;
 import static ca.bc.gov.nrs.hrs.util.KeycloakJwtFixtures.BCEID_USERNAME_ISSUED;
-import static ca.bc.gov.nrs.hrs.util.KeycloakJwtFixtures.BCEID_USER_GUID_ISSUED;
 import static ca.bc.gov.nrs.hrs.util.KeycloakJwtFixtures.IDIR_GUID_EMBEDDED;
 import static ca.bc.gov.nrs.hrs.util.KeycloakJwtFixtures.IDIR_GUID_ISSUED;
 import static ca.bc.gov.nrs.hrs.util.KeycloakJwtFixtures.IDIR_USERNAME_ISSUED;
