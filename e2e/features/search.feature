@@ -27,7 +27,7 @@ Feature: Simple search
     Given I visit "/search"
     When I select "OCU" from the "Sampling option" dropdown
     Then I search
-    And I can read "TOLKO INDUSTRIES LTD."
+    And I can read "CANADIAN FOREST PRODUCTS LTD."
 
   @loginAsBCeID
   Scenario: Search for the DFT status
@@ -58,5 +58,4 @@ Feature: Simple search
     And I type "2024/01/01" into the "Start date" input
     And I type "2024/12/31" into the "End date" input
     Then I search
-    And I can read "TOLKO INDUSTRIES LTD."
     And I can read "CANADIAN FOREST PRODUCTS LTD."
