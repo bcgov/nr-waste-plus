@@ -1,5 +1,5 @@
 {
-  "name": "nr-waste-plus-user-journeys",
+  "name": "nr-waste-plus-e2e",
   "version": "1.0.0",
   "description": "Playwright + BDD user journey tests for nr-waste-plus.",
   "private": true,

@@ -3,7 +3,7 @@ import { createHmac } from "node:crypto";
 /**
  * RFC 6238 TOTP, matching what Microsoft Authenticator produces for an Entra
  * "authenticator app" method: HMAC-SHA1, 6 digits, 30-second step. Ported from
- * `frontend/e2e-sso/totp.ts` (pattern documented at
+ * the retired frontend SSO hand-off (pattern documented at
  * https://bcgov.github.io/sso-docs/advanced/automating-mfa-totp).
  */
 const STEP_SECONDS = 30;

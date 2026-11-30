@@ -1,4 +1,4 @@
-# user-journeys
+# e2e
 
 Playwright + `playwright-bdd` user-journey tests for nr-waste-plus. Gherkin
 features live in `features/`; step definitions, fixtures, and support code live
@@ -7,7 +7,7 @@ in `playwright/`.
 ## Setup
 
 ```bash
-cd user-journeys
+cd e2e
 npm ci
 npx playwright install chromium
 ```

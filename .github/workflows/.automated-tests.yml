@@ -32,28 +32,28 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/ms-playwright
-          key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('user-journeys/package-lock.json') }}
+          key: ms-playwright-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('e2e/package-lock.json') }}
           restore-keys: |
             ms-playwright-${{ runner.os }}-${{ runner.arch }}-
 
-      - name: Install user-journeys dependencies
-        working-directory: user-journeys
+      - name: Install e2e dependencies
+        working-directory: e2e
         run: npm ci --ignore-scripts --no-audit --no-fund
 
       - name: Install Playwright Chromium
-        working-directory: user-journeys
+        working-directory: e2e
         run: npx playwright install --with-deps chromium
 
-      - name: Lint user journeys
-        working-directory: user-journeys
+      - name: Lint e2e
+        working-directory: e2e
         run: npm run lint
 
-      - name: Typecheck user journeys
-        working-directory: user-journeys
+      - name: Typecheck e2e
+        working-directory: e2e
         run: npm run pw:typecheck
 
       - name: Reporter unit tests
-        working-directory: user-journeys
+        working-directory: e2e
         run: npm run test:reporters
 
       - name: Wait for frontend deployment
@@ -97,8 +97,8 @@ jobs:
             fi
           done
 
-      - name: Run Playwright user journeys
-        working-directory: user-journeys
+      - name: Run Playwright e2e suite
+        working-directory: e2e
         # Unsharded: the suite runs in ~2 min, so sharding would add CI
         # complexity for no gain. Blob output stays on so merge/shard can be
         # enabled later without changing reporters or artifact paths.
@@ -119,7 +119,7 @@ jobs:
 
       - name: Scan artifacts for leaked secrets
         if: always()
-        working-directory: user-journeys
+        working-directory: e2e
         env:
           SCAN_IDIR_USERNAME: ${{ secrets.IDIR_CSS_USERNAME }}
           SCAN_IDIR_PASSWORD: ${{ secrets.IDIR_CSS_PASSWORD }}
@@ -158,8 +158,8 @@ jobs:
         with:
           name: playwright-report
           path: |
-            user-journeys/playwright-report
-            user-journeys/reports/playwright/timeline.html
-            user-journeys/reports/playwright/junit.xml
+            e2e/playwright-report
+            e2e/reports/playwright/timeline.html
+            e2e/reports/playwright/junit.xml
           retention-days: 7
           if-no-files-found: warn
