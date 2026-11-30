@@ -32,6 +32,7 @@ public class LifecycleTimerJob {
 
   private final BlockRepository blockRepository;
   private final LifecycleEventService lifecycleEventService;
+  private final LifecycleSettingService lifecycleSettingService;
 
   /**
    * Evaluates all live blocks in {@code SUBMITTED} and {@code SUBMISSION_APPROVED} states and
@@ -42,40 +43,38 @@ public class LifecycleTimerJob {
   @Scheduled(cron = "${ca.bc.gov.nrs.lifecycle.timer.cron:0 0 2 * * *}")
   @NewSpan
   public int evaluateLifecycleTimers() {
-    int transitioned = 0;
+    int autoApproveMonths = lifecycleSettingService.getAutoApproveMonths();
+    int billingDelayMonths = lifecycleSettingService.getBillingDelayMonths();
 
-    List<BlockEntity> submittedBlocks =
-        blockRepository.findByStatusCodeAndDeletedFalse(STATUS_CODE_SUBMITTED);
-    for (BlockEntity block : submittedBlocks) {
-      try {
-        if (lifecycleEventService.recordSystemBlockLifecycleEvent(
-                block.getId(), TransitionPolicyService.EVENT_AUTO_APPROVE)
-            != null) {
-          transitioned++;
-        }
-      } catch (Exception ex) {
-        log.error(
-            "Failed to evaluate AUTO_APPROVE timer for block {}", block.getId(), ex);
-      }
-    }
-
-    List<BlockEntity> approvedBlocks =
-        blockRepository.findByStatusCodeAndDeletedFalse(STATUS_CODE_SUBMISSION_APPROVED);
-    for (BlockEntity block : approvedBlocks) {
-      try {
-        if (lifecycleEventService.recordSystemBlockLifecycleEvent(
-                block.getId(), TransitionPolicyService.EVENT_AUTO_APPROVE_BILLING)
-            != null) {
-          transitioned++;
-        }
-      } catch (Exception ex) {
-        log.error(
-            "Failed to evaluate AUTO_APPROVE_BILLING timer for block {}", block.getId(), ex);
-      }
-    }
+    int transitioned =
+        processTimerBatch(
+                STATUS_CODE_SUBMITTED,
+                TransitionPolicyService.EVENT_AUTO_APPROVE,
+                autoApproveMonths)
+            + processTimerBatch(
+                STATUS_CODE_SUBMISSION_APPROVED,
+                TransitionPolicyService.EVENT_AUTO_APPROVE_BILLING,
+                billingDelayMonths);
 
     if (transitioned > 0) {
       log.info("Lifecycle timer job transitioned {} block(s).", transitioned);
+    }
+    return transitioned;
+  }
+
+  private int processTimerBatch(String statusCode, String event, int configuredMonths) {
+    int transitioned = 0;
+    List<BlockEntity> blocks = blockRepository.findByStatusCodeAndDeletedFalse(statusCode);
+    for (BlockEntity block : blocks) {
+      try {
+        if (lifecycleEventService.recordSystemBlockLifecycleEvent(
+                block.getId(), event, configuredMonths)
+            != null) {
+          transitioned++;
+        }
+      } catch (Exception ex) {
+        log.error("Failed to evaluate {} timer for block {}", event, block.getId(), ex);
+      }
     }
     return transitioned;
   }

@@ -846,6 +846,17 @@ class TransitionPolicyServiceTest {
                   .evaluate(
                       " ",
                       TransitionPolicyService.EVENT_SUBMIT,
+                      Role.SUBMITTER,
+                      IdentityProvider.BUSINESS_BCEID,
+                      TransitionContext.empty())
+                  .denialReason())
+          .isEqualTo(TransitionEvaluationResult.DenialReason.ILLEGAL_TRANSITION);
+
+      assertThat(
+              transitionPolicyService
+                  .evaluate(
+                      TransitionPolicyService.STATE_DRAFT,
+                      TransitionPolicyService.EVENT_SUBMIT,
                       null,
                       IdentityProvider.BUSINESS_BCEID,
                       TransitionContext.empty())
@@ -891,7 +902,7 @@ class TransitionPolicyServiceTest {
       assertThat(
               transitionPolicyService.availableEvents(
                   " ", Role.SUBMITTER, IdentityProvider.BUSINESS_BCEID, TransitionContext.empty()))
-          .isNotEmpty();
+          .isEmpty();
 
       TransitionPolicyService emptyPolicyService = new TransitionPolicyService(null, null);
       assertThat(
@@ -938,8 +949,8 @@ class TransitionPolicyServiceTest {
       assertThat(
               transitionPolicyService
                   .canEdit(null, Role.SUBMITTER, IdentityProvider.BUSINESS_BCEID)
-                  .allowed())
-          .isTrue();
+                  .denialReason())
+          .isEqualTo(TransitionEvaluationResult.DenialReason.STATE_NOT_EDITABLE);
 
       assertThat(transitionPolicyService.isAutoApproveEligible(null)).isFalse();
       assertThat(transitionPolicyService.isAutoApproveEligible(TransitionContext.empty()))

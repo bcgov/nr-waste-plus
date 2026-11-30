@@ -119,12 +119,28 @@ public class TransitionPolicyService {
    */
   public TransitionEvaluationResult evaluateAsSystem(
       String currentState, String event, TransitionContext context) {
+    return evaluateAsSystem(currentState, event, context, null);
+  }
+
+  /**
+   * Evaluates whether a scheduled {@code SYSTEM} actor transition is permitted from the given
+   * state, using a pre-fetched timer threshold when provided.
+   */
+  public TransitionEvaluationResult evaluateAsSystem(
+      String currentState,
+      String event,
+      TransitionContext context,
+      Integer configuredTimerMonths) {
     if (event == null || event.isBlank()) {
       return TransitionEvaluationResult.denied("Transition event must not be blank.");
     }
 
-    String normalizedEvent = event.trim().toUpperCase(Locale.ROOT);
     String normalizedCurrentState = normalizeState(currentState);
+    if (normalizedCurrentState == null) {
+      return TransitionEvaluationResult.denied("Current state must not be blank.");
+    }
+
+    String normalizedEvent = event.trim().toUpperCase(Locale.ROOT);
 
     List<TransitionRule> matchingRules =
         transitionMatrix.stream()
@@ -142,7 +158,7 @@ public class TransitionPolicyService {
 
     TransitionRule matchedRule =
         matchingRules.stream()
-            .filter(rule -> matchesCondition(rule, context))
+            .filter(rule -> matchesCondition(rule, context, configuredTimerMonths))
             .findFirst()
             .orElse(null);
 
@@ -174,8 +190,12 @@ public class TransitionPolicyService {
       return TransitionEvaluationResult.denied("Transition event must not be blank.");
     }
 
-    String normalizedEvent = event.trim().toUpperCase(Locale.ROOT);
     String normalizedCurrentState = normalizeState(currentState);
+    if (normalizedCurrentState == null) {
+      return TransitionEvaluationResult.denied("Current state must not be blank.");
+    }
+
+    String normalizedEvent = event.trim().toUpperCase(Locale.ROOT);
 
     if (role == null || role == Role.VIEWER) {
       log.debug("Transition denied: viewer role is read-only.");
@@ -270,6 +290,9 @@ public class TransitionPolicyService {
           "BCeID callers cannot exercise administrative or ministry roles.");
     }
     String normalizedState = normalizeState(currentState);
+    if (normalizedState == null) {
+      return TransitionEvaluationResult.stateNotEditable("Current state must not be blank.");
+    }
     Set<String> allowedStates = editableStates.get(role);
     if (allowedStates == null
         || allowedStates.stream().noneMatch(s -> s.equalsIgnoreCase(normalizedState))) {
@@ -291,11 +314,11 @@ public class TransitionPolicyService {
 
   /** Checks whether an event from the given state is marked as {@code SYSTEM}-only. */
   public boolean isSystemOnly(String currentState, String event) {
-    if (event == null || event.isBlank()) {
+    String normalizedCurrentState = normalizeState(currentState);
+    if (normalizedCurrentState == null || event == null || event.isBlank()) {
       return false;
     }
     String normalizedEvent = event.trim().toUpperCase(Locale.ROOT);
-    String normalizedCurrentState = normalizeState(currentState);
     List<TransitionRule> matching =
         transitionMatrix.stream()
             .filter(rule -> rule.fromState().equalsIgnoreCase(normalizedCurrentState))
@@ -307,11 +330,11 @@ public class TransitionPolicyService {
 
   /** Checks whether a comment is mandatory for a given event from the current state. */
   public boolean isCommentRequired(String currentState, String event) {
-    if (event == null || event.isBlank()) {
+    String normalizedCurrentState = normalizeState(currentState);
+    if (normalizedCurrentState == null || event == null || event.isBlank()) {
       return false;
     }
     String normalizedEvent = event.trim().toUpperCase(Locale.ROOT);
-    String normalizedCurrentState = normalizeState(currentState);
 
     return transitionMatrix.stream()
         .filter(rule -> rule.fromState().equalsIgnoreCase(normalizedCurrentState))
@@ -337,6 +360,9 @@ public class TransitionPolicyService {
     }
 
     String normalizedCurrentState = normalizeState(currentState);
+    if (normalizedCurrentState == null) {
+      return Collections.emptyList();
+    }
     Set<String> seenEvents = new HashSet<>();
     List<AvailableLifecycleEventDto> result = new ArrayList<>();
 
@@ -374,13 +400,20 @@ public class TransitionPolicyService {
 
   /** Package-private / testable overload accepting an explicit evaluation date. */
   boolean isAutoApproveEligible(TransitionContext context, LocalDate asOfDate) {
+    return isAutoApproveEligible(context, asOfDate, null);
+  }
+
+  private boolean isAutoApproveEligible(
+      TransitionContext context, LocalDate asOfDate, Integer configuredMonths) {
     if (context == null || context.submissionDate() == null || asOfDate == null) {
       return false;
     }
     int months =
-        lifecycleSettingService != null
-            ? lifecycleSettingService.getAutoApproveMonths()
-            : DEFAULT_AUTO_APPROVE_MONTHS;
+        configuredMonths != null
+            ? configuredMonths
+            : (lifecycleSettingService != null
+                ? lifecycleSettingService.getAutoApproveMonths()
+                : DEFAULT_AUTO_APPROVE_MONTHS);
     return !asOfDate.isBefore(context.submissionDate().plusMonths(months));
   }
 
@@ -394,6 +427,11 @@ public class TransitionPolicyService {
 
   /** Package-private / testable overload accepting an explicit evaluation date. */
   boolean isAutoApproveBillingEligible(TransitionContext context, LocalDate asOfDate) {
+    return isAutoApproveBillingEligible(context, asOfDate, null);
+  }
+
+  private boolean isAutoApproveBillingEligible(
+      TransitionContext context, LocalDate asOfDate, Integer configuredMonths) {
     if (context == null || asOfDate == null) {
       return false;
     }
@@ -403,9 +441,11 @@ public class TransitionPolicyService {
       return false;
     }
     int months =
-        lifecycleSettingService != null
-            ? lifecycleSettingService.getBillingDelayMonths()
-            : DEFAULT_BILLING_DELAY_MONTHS;
+        configuredMonths != null
+            ? configuredMonths
+            : (lifecycleSettingService != null
+                ? lifecycleSettingService.getBillingDelayMonths()
+                : DEFAULT_BILLING_DELAY_MONTHS);
     return !asOfDate.isBefore(referenceDate.plusMonths(months));
   }
 
@@ -433,15 +473,23 @@ public class TransitionPolicyService {
   }
 
   private boolean matchesCondition(TransitionRule rule, TransitionContext context) {
+    return matchesCondition(rule, context, null);
+  }
+
+  private boolean matchesCondition(
+      TransitionRule rule, TransitionContext context, Integer configuredTimerMonths) {
     String condition = rule.condition();
     if (condition == null || condition.isBlank() || CONDITION_NONE.equalsIgnoreCase(condition)) {
       return true;
     }
+    LocalDate today = LocalDate.now(ZoneOffset.UTC);
     return switch (condition.trim().toUpperCase(Locale.ROOT)) {
       case CONDITION_NO_HOLD -> !isHoldConditionMet(context);
       case CONDITION_HOLD_REQUIRED -> isHoldConditionMet(context);
-      case CONDITION_AUTO_APPROVE_ELAPSED -> isAutoApproveEligible(context);
-      case CONDITION_BILLING_DELAY_ELAPSED -> isAutoApproveBillingEligible(context);
+      case CONDITION_AUTO_APPROVE_ELAPSED ->
+          isAutoApproveEligible(context, today, configuredTimerMonths);
+      case CONDITION_BILLING_DELAY_ELAPSED ->
+          isAutoApproveBillingEligible(context, today, configuredTimerMonths);
       default -> {
         log.warn("Unknown transition condition '{}'; failing closed.", condition);
         yield false;
@@ -450,9 +498,10 @@ public class TransitionPolicyService {
   }
 
   private String normalizeState(String currentState) {
-    return (currentState == null || currentState.isBlank())
-        ? STATE_DRAFT
-        : currentState.trim().toUpperCase(Locale.ROOT);
+    if (currentState == null || currentState.isBlank()) {
+      return null;
+    }
+    return currentState.trim().toUpperCase(Locale.ROOT);
   }
 
   private boolean isInternalRole(Role role) {

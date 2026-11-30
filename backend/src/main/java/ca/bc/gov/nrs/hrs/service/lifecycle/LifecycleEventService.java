@@ -440,6 +440,17 @@ public class LifecycleEventService {
   @NewSpan
   @Transactional
   public LifecycleEventResponseDto recordSystemBlockLifecycleEvent(Long blockId, String event) {
+    return recordSystemBlockLifecycleEvent(blockId, event, null);
+  }
+
+  /**
+   * Executes a scheduled {@code SYSTEM} lifecycle event for a block using a pre-fetched timer
+   * threshold so batch runs avoid per-block setting queries.
+   */
+  @NewSpan
+  @Transactional
+  public LifecycleEventResponseDto recordSystemBlockLifecycleEvent(
+      Long blockId, String event, Integer configuredTimerMonths) {
     BlockEntity block = blockRepository.findById(blockId).orElse(null);
     if (block == null || block.isDeleted()) {
       return null;
@@ -451,8 +462,15 @@ public class LifecycleEventService {
         buildBlockTransitionContext(blockId, block.getPlcDate(), currentState);
 
     TransitionEvaluationResult result =
-        transitionPolicyService.evaluateAsSystem(currentState, normalizedEvent, context);
+        transitionPolicyService.evaluateAsSystem(
+            currentState, normalizedEvent, context, configuredTimerMonths);
     if (!result.allowed()) {
+      log.debug(
+          "Skipping system transition {} for block {} from state '{}': {}",
+          normalizedEvent,
+          blockId,
+          currentState,
+          result.reason());
       return null;
     }
 

@@ -901,7 +901,7 @@ class LifecycleEventServiceTest {
       when(blockRepository.findById(BLOCK_ID)).thenReturn(Optional.of(block));
       when(statusEventRepository.findFirstByBlockIdOrderByCreatedAtDescIdDesc(BLOCK_ID))
           .thenReturn(Optional.empty());
-      when(transitionPolicyService.evaluateAsSystem(any(), any(), any()))
+      when(transitionPolicyService.evaluateAsSystem(any(), any(), any(), any()))
           .thenReturn(TransitionEvaluationResult.allowed("SUBMISSION_APPROVED"));
       when(blockRepository.saveAndFlush(any())).thenAnswer(inv -> inv.getArgument(0));
       when(statusEventRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
