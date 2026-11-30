@@ -5,6 +5,11 @@ import { setupWasteSearchMocks } from './e2e.setup';
 import { test } from '@/config/tests/coverage.setup';
 import { mockApiResponsesWithStub } from '@/config/tests/e2e.helper';
 
+// Carbon 1.121 adds a per-instance suffix to the FilterableMultiSelect input id
+// (district-multi-select-<suffix>-input). Match the stable prefix and suffix so the
+// locator works on 1.118 and 1.121.
+const DISTRICT_INPUT = '[id^="district-multi-select-"][id$="-input"]';
+
 test.describe('Waste Search - URL-Populated Filters', () => {
   test.beforeEach(async ({ page }, testInfo) => {
     await setupWasteSearchMocks(page, testInfo.project.metadata.userType, {
@@ -25,7 +30,7 @@ test.describe('Waste Search - URL-Populated Filters', () => {
   test('fills district with one value from URL', async ({ page }) => {
     await page.goto('/search?district=DFN');
 
-    const districtInput = page.locator('#district-multi-select-input');
+    const districtInput = page.locator(DISTRICT_INPUT);
     await expect(page.getByTestId('dt-district-DFN')).toBeVisible();
     await expect(districtInput).toHaveAttribute('placeholder', 'DFN');
   });
@@ -33,7 +38,7 @@ test.describe('Waste Search - URL-Populated Filters', () => {
   test('fills district with multiple values from URL', async ({ page }) => {
     await page.goto('/search?district=DFN,DCK');
 
-    const districtInput = page.locator('#district-multi-select-input');
+    const districtInput = page.locator(DISTRICT_INPUT);
     await expect(page.getByTestId('dt-district-DFN')).toBeVisible();
     await expect(page.getByTestId('dt-district-DCK')).toBeVisible();
     await expect(districtInput).toHaveAttribute('placeholder', /^(DFN, DCK|DCK, DFN)$/);
@@ -55,7 +60,7 @@ test.describe('Waste Search - URL-Populated Filters', () => {
   });
 
   test('changes district placeholder from default to selected district code', async ({ page }) => {
-    const districtInput = page.locator('#district-multi-select-input');
+    const districtInput = page.locator(DISTRICT_INPUT);
     await expect(districtInput).toHaveAttribute('placeholder', 'District');
 
     await districtInput.click();
@@ -65,7 +70,7 @@ test.describe('Waste Search - URL-Populated Filters', () => {
   });
 
   test('changes district placeholder style to vivid color when selected', async ({ page }) => {
-    const districtInput = page.locator('#district-multi-select-input');
+    const districtInput = page.locator(DISTRICT_INPUT);
 
     const defaultPlaceholderColor = await districtInput.evaluate((el) => {
       return globalThis.getComputedStyle(el, '::placeholder').color;
@@ -90,7 +95,7 @@ test.describe('Waste Search - URL-Populated Filters', () => {
     await searchBox.fill('query-sync-check');
     await searchBox.blur();
 
-    const districtInput = page.locator('#district-multi-select-input');
+    const districtInput = page.locator(DISTRICT_INPUT);
     await districtInput.click();
     await page.getByRole('option', { name: 'Fort Nelson' }).click();
 
