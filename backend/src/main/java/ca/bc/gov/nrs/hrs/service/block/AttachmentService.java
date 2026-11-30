@@ -12,6 +12,7 @@ import ca.bc.gov.nrs.hrs.dto.block.AttachmentScanStatus;
 import ca.bc.gov.nrs.hrs.dto.block.AttachmentStatus;
 import ca.bc.gov.nrs.hrs.dto.block.BlockAttachmentListItemDto;
 import ca.bc.gov.nrs.hrs.dto.block.BlockAttachmentListResponse;
+import ca.bc.gov.nrs.hrs.dto.block.BlockAttachmentListResult;
 import ca.bc.gov.nrs.hrs.entity.block.BlockAttachmentEntity;
 import ca.bc.gov.nrs.hrs.entity.block.BlockEntity;
 import ca.bc.gov.nrs.hrs.entity.block.BlockRequirementEntity;
@@ -383,6 +384,22 @@ public class AttachmentService {
   @NewSpan
   @Transactional(readOnly = true)
   public BlockAttachmentListResponse list(Jwt jwt, Long reportingUnitId, Long blockId) {
+    return listWithRevision(jwt, reportingUnitId, blockId).response();
+  }
+
+  /**
+   * Lists all non-deleted, non-uploading attachments for a submission block along with the block's
+   * current revision in the same read-only transaction.
+   *
+   * @param jwt the JWT principal for the authenticated caller, if available
+   * @param reportingUnitId the owning reporting unit
+   * @param blockId the owning submission block
+   * @return the attachment list paired with the block's current revision
+   */
+  @NewSpan
+  @Transactional(readOnly = true)
+  public BlockAttachmentListResult listWithRevision(
+      Jwt jwt, Long reportingUnitId, Long blockId) {
     ReportingUnitEntity reportingUnit =
         reportingUnitRepository
             .findByIdAndDeletedFalse(reportingUnitId)
@@ -390,9 +407,10 @@ public class AttachmentService {
 
     validateClientAccess(jwt, reportingUnit);
 
-    blockRepository
-        .findByIdAndReportingUnitIdAndDeletedFalse(blockId, reportingUnitId)
-        .orElseThrow(() -> new BlockNotFoundException(blockId, reportingUnitId));
+    BlockEntity block =
+        blockRepository
+            .findByIdAndReportingUnitIdAndDeletedFalse(blockId, reportingUnitId)
+            .orElseThrow(() -> new BlockNotFoundException(blockId, reportingUnitId));
 
     List<BlockAttachmentEntity> attachments =
         attachmentRepository.findByBlockIdAndStatusNotAndDeletedFalseOrderByCreatedAtAsc(
@@ -425,23 +443,8 @@ public class AttachmentService {
                         entity.getCreatedAt()))
             .toList();
 
-    return new BlockAttachmentListResponse(items);
-  }
-
-  /**
-   * Returns the current optimistic-locking revision of the specified block, or {@code null} if
-   * not found.
-   *
-   * @param reportingUnitId the owning reporting unit
-   * @param blockId the submission block identifier
-   * @return the block revision, or {@code null}
-   */
-  @Transactional(readOnly = true)
-  public Long getBlockRevision(Long reportingUnitId, Long blockId) {
-    return blockRepository
-        .findByIdAndReportingUnitIdAndDeletedFalse(blockId, reportingUnitId)
-        .map(BlockEntity::getRevision)
-        .orElse(null);
+    return new BlockAttachmentListResult(
+        new BlockAttachmentListResponse(items), block.getRevision());
   }
 
   /**

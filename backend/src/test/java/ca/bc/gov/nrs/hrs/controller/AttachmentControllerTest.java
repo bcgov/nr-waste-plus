@@ -18,6 +18,7 @@ import ca.bc.gov.nrs.hrs.dto.block.AttachmentFinalizeResponse;
 import ca.bc.gov.nrs.hrs.dto.block.AttachmentIntentResponse;
 import ca.bc.gov.nrs.hrs.dto.block.BlockAttachmentListItemDto;
 import ca.bc.gov.nrs.hrs.dto.block.BlockAttachmentListResponse;
+import ca.bc.gov.nrs.hrs.dto.block.BlockAttachmentListResult;
 import ca.bc.gov.nrs.hrs.entity.block.ReportingUnitEntity;
 import ca.bc.gov.nrs.hrs.exception.AttachmentConflictException;
 import ca.bc.gov.nrs.hrs.exception.AttachmentNotFoundException;
@@ -379,23 +380,24 @@ class AttachmentControllerTest {
   @DisplayName("GET /attachments returns 200 with attachment list and ETag header")
   void listAttachments_returnsOkWithETag() throws Exception {
     Instant uploadedAt = Instant.parse("2026-08-24T12:00:00Z");
-    when(attachmentService.list(nullable(Jwt.class), eq(1L), eq(2L)))
+    when(attachmentService.listWithRevision(nullable(Jwt.class), eq(1L), eq(2L)))
         .thenReturn(
-            new BlockAttachmentListResponse(
-                List.of(
-                    new BlockAttachmentListItemDto(
-                        501L,
-                        "FINAL_MAP",
-                        "final-map.pdf",
-                        "application/pdf",
-                        482331L,
-                        "FINALIZED",
-                        "CLEAN",
-                        true,
-                        null,
-                        "idir\\jdoe",
-                        uploadedAt))));
-    when(attachmentService.getBlockRevision(1L, 2L)).thenReturn(3L);
+            new BlockAttachmentListResult(
+                new BlockAttachmentListResponse(
+                    List.of(
+                        new BlockAttachmentListItemDto(
+                            501L,
+                            "FINAL_MAP",
+                            "final-map.pdf",
+                            "application/pdf",
+                            482331L,
+                            "FINALIZED",
+                            "CLEAN",
+                            true,
+                            null,
+                            "idir\\jdoe",
+                            uploadedAt))),
+                3L));
 
     mockMvc
         .perform(get("/api/reporting-units/1/2/attachments"))

@@ -1,9 +1,12 @@
 package ca.bc.gov.nrs.hrs.service.block;
 
 import ca.bc.gov.nrs.hrs.configuration.AttachmentCleanupProperties;
+import ca.bc.gov.nrs.hrs.service.block.AttachmentPurgeService.PurgeBatchResult;
 import io.micrometer.observation.annotation.Observed;
 import io.micrometer.tracing.annotation.NewSpan;
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -68,12 +71,14 @@ public class AttachmentCleanupJob {
   @NewSpan
   public int cleanSoftDeletedAttachments() {
     int totalPurged = 0;
+    Set<Long> failedIds = new HashSet<>();
 
-    int purgedInBatch;
+    PurgeBatchResult result;
     do {
-      purgedInBatch = purgeService.purgeSoftDeletedBatch(BATCH_SIZE);
-      totalPurged += purgedInBatch;
-    } while (purgedInBatch == BATCH_SIZE);
+      result = purgeService.purgeSoftDeletedBatch(BATCH_SIZE, failedIds);
+      totalPurged += result.purgedCount();
+      failedIds.addAll(result.failedIds());
+    } while (result.fetchedCount() == BATCH_SIZE);
 
     if (totalPurged > 0) {
       log.info("Purged {} soft-deleted attachment(s).", totalPurged);

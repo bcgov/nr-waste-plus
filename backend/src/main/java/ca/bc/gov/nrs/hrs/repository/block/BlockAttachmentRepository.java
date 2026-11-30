@@ -4,6 +4,7 @@ import ca.bc.gov.nrs.hrs.entity.block.BlockAttachmentEntity;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
@@ -100,4 +101,17 @@ public interface BlockAttachmentRepository extends JpaRepository<BlockAttachment
   @QueryHints(value = {@QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2")})
   @Lock(LockModeType.PESSIMISTIC_WRITE)
   List<BlockAttachmentEntity> findByDeletedTrueOrderByUpdatedAtAsc(Pageable pageable);
+
+  /**
+   * Finds soft-deleted attachments excluding IDs that already failed in the current cleanup run,
+   * using a lock-skip strategy to prevent multi-pod race conditions.
+   *
+   * @param excludedIds attachment IDs to skip for the remainder of the current run
+   * @param pageable pagination limit and sorting
+   * @return list of soft-deleted attachment entities
+   */
+  @QueryHints(value = {@QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2")})
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  List<BlockAttachmentEntity> findByDeletedTrueAndIdNotInOrderByUpdatedAtAsc(
+      Collection<Long> excludedIds, Pageable pageable);
 }

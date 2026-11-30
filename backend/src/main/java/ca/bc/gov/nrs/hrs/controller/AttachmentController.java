@@ -5,6 +5,7 @@ import ca.bc.gov.nrs.hrs.dto.block.AttachmentFinalizeResponse;
 import ca.bc.gov.nrs.hrs.dto.block.AttachmentIntentRequest;
 import ca.bc.gov.nrs.hrs.dto.block.AttachmentIntentResponse;
 import ca.bc.gov.nrs.hrs.dto.block.BlockAttachmentListResponse;
+import ca.bc.gov.nrs.hrs.dto.block.BlockAttachmentListResult;
 import ca.bc.gov.nrs.hrs.security.ResourceScopeGuard;
 import ca.bc.gov.nrs.hrs.service.block.AttachmentService;
 import ca.bc.gov.nrs.hrs.util.ConditionalRequestSupport;
@@ -52,14 +53,14 @@ public class AttachmentController {
       @PathVariable Long reportingUnitId,
       @PathVariable Long blockId) {
     resourceScopeGuard.verify(jwt, reportingUnitId);
-    BlockAttachmentListResponse response =
-        attachmentService.list(jwt, reportingUnitId, blockId);
-    Long revision = attachmentService.getBlockRevision(reportingUnitId, blockId);
+    BlockAttachmentListResult result =
+        attachmentService.listWithRevision(jwt, reportingUnitId, blockId);
     var builder = ResponseEntity.ok();
-    if (revision != null) {
-      builder.header(HttpHeaders.ETAG, ConditionalRequestSupport.eTagOf(revision));
+    if (result.blockRevision() != null) {
+      builder.header(
+          HttpHeaders.ETAG, ConditionalRequestSupport.eTagOf(result.blockRevision()));
     }
-    return builder.body(response);
+    return builder.body(result.response());
   }
 
   /**
