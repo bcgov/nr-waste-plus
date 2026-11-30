@@ -1,9 +1,12 @@
 package ca.bc.gov.nrs.hrs.service.block;
 
 import ca.bc.gov.nrs.hrs.configuration.AttachmentCleanupProperties;
+import ca.bc.gov.nrs.hrs.service.block.AttachmentPurgeService.PurgeBatchResult;
 import io.micrometer.observation.annotation.Observed;
 import io.micrometer.tracing.annotation.NewSpan;
 import java.time.Instant;
+import java.util.HashSet;
+import java.util.Set;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -55,6 +58,30 @@ public class AttachmentCleanupJob {
 
     if (totalPurged > 0) {
       log.info("Purged {} abandoned attachment intent(s).", totalPurged);
+    }
+    return totalPurged;
+  }
+
+  /**
+   * Purges soft-deleted attachments from object storage in paged batches.
+   *
+   * @return the number of purged soft-deleted attachments
+   */
+  @Scheduled(cron = "${ca.bc.gov.nrs.attachment.cleanup.cron}")
+  @NewSpan
+  public int cleanSoftDeletedAttachments() {
+    int totalPurged = 0;
+    Set<Long> failedIds = new HashSet<>();
+
+    PurgeBatchResult result;
+    do {
+      result = purgeService.purgeSoftDeletedBatch(BATCH_SIZE, failedIds);
+      totalPurged += result.purgedCount();
+      failedIds.addAll(result.failedIds());
+    } while (result.fetchedCount() == BATCH_SIZE);
+
+    if (totalPurged > 0) {
+      log.info("Purged {} soft-deleted attachment(s).", totalPurged);
     }
     return totalPurged;
   }
