@@ -52,11 +52,17 @@ export const test = base.extend<{ diagnostics: void }>({
 
       await use();
 
-      if (testInfo.status !== testInfo.expectedStatus) {
+      const hasUnexpectedPageErrors = data.pageErrors.length > 0;
+      if (testInfo.status !== testInfo.expectedStatus || hasUnexpectedPageErrors) {
         await testInfo.attach("diagnostics.json", {
           body: JSON.stringify(data, null, 2),
           contentType: "application/json",
         });
+      }
+      if (hasUnexpectedPageErrors) {
+        throw new Error(
+          `Unhandled page error(s):\n${data.pageErrors.map((e) => `- ${e}`).join("\n")}`,
+        );
       }
     },
     { auto: true },

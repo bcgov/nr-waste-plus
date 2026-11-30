@@ -7,8 +7,10 @@ export function renderGate(model: ReportModel): string {
   const totals = summary.totals;
   const { categories, metrics } = countLighthouseResults(lighthouseGroups);
 
+  const runErrors = summary.run?.errors ?? [];
+  const runFailed = !!summary.run?.status && summary.run.status !== "passed";
   const tests: GateResult =
-    totals.failed > 0
+    totals.failed > 0 || runFailed || runErrors.length > 0
       ? "FAIL"
       : totals.flaky > 0 || totals.skipped > 0
         ? "WARN"

@@ -214,3 +214,31 @@ test("a run with quality attachments writes every summary section", () => {
 
   fs.rmSync(outputDir, { recursive: true, force: true });
 });
+
+test("a global Playwright failure fails the quality verdict even when tests pass", () => {
+  const outputDir = tempOutputDir();
+  const reporter = new QualityReporter({ outputDir });
+  const testCase = {
+    id: "passed-1",
+    results: [],
+    outcome: () => "expected",
+    titlePath: () => ["screen-load.feature", "the page loads"],
+  } as unknown as TestCase;
+  const result = {
+    attachments: [],
+    retry: 0,
+    status: "passed",
+    duration: 10,
+  } as unknown as TestResult;
+
+  reporter.onBegin();
+  reporter.onTestEnd(testCase, result);
+  reporter.onError({ message: "global teardown failed" } as never);
+  reporter.onEnd({ status: "failed" } as never);
+
+  const markdown = fs.readFileSync(path.join(outputDir, "summary.md"), "utf8");
+  assert.match(markdown, /^\*\*VERDICT: FAIL\*\* — .*Playwright run failed/m);
+  assert.match(markdown, /1 global error/);
+
+  fs.rmSync(outputDir, { recursive: true, force: true });
+});

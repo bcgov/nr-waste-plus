@@ -39,10 +39,19 @@ export function computeVerdict(
   const uiuxViolations = summary.uiux.violations;
   const flaky = summary.totals.flaky;
   const skipped = summary.totals.skipped;
+  const runErrors = summary.run?.errors ?? [];
+  const runFailed =
+    !!summary.run?.status && summary.run.status !== "passed";
 
   const causes: string[] = [];
   if (failedTests > 0) {
     causes.push(`${failedTests} failed ${plural(failedTests, "test")}`);
+  }
+  if (runFailed) {
+    causes.push(`Playwright run ${summary.run?.status}`);
+  }
+  if (runErrors.length > 0) {
+    causes.push(`${runErrors.length} global ${plural(runErrors.length, "error")}`);
   }
   if (a11yViolations > 0) {
     causes.push(
@@ -65,13 +74,17 @@ export function computeVerdict(
     failedTests > 0 ||
     a11yViolations > 0 ||
     uiuxViolations > 0 ||
-    categories > 0;
+    categories > 0 ||
+    runFailed ||
+    runErrors.length > 0;
   const advisory = flaky > 0 || skipped > 0 || metrics > 0;
   const ran =
     summary.totals.total > 0 ||
     summary.a11y.checks > 0 ||
     summary.uiux.checks > 0 ||
-    summary.lighthouseEvents.length > 0;
+    summary.lighthouseEvents.length > 0 ||
+    runFailed ||
+    runErrors.length > 0;
 
   if (hardFail) return { status: "FAIL", reason: causes.join(", ") };
   if (advisory) {

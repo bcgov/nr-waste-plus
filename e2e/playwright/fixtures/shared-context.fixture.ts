@@ -1,10 +1,10 @@
-import type { BrowserContext } from "@playwright/test";
+import type { BrowserContext, Page } from "@playwright/test";
 import { test as base } from "playwright-bdd";
 
 import { baseURL } from "../env.ts";
 import {
   hasAuthState,
-  seedSessionStorage,
+  readSession,
   statePath,
   type AuthKind,
 } from "../auth/session.ts";
@@ -33,6 +33,44 @@ export function kindFromTags(tags: readonly string[]): ContextKind {
 }
 
 const appOrigin = new URL(baseURL).origin;
+
+async function seedLatestSessionOnNewPages(
+  context: BrowserContext,
+  kind: AuthKind,
+  origin: string,
+): Promise<void> {
+  const seedPage = async (page: Page): Promise<void> => {
+    const snapshot = readSession(kind);
+    if (!snapshot || Object.keys(snapshot.session).length === 0) return;
+    await page.addInitScript(
+      ({
+        appOrigin,
+        entries,
+      }: {
+        appOrigin: string;
+        entries: Record<string, string>;
+      }) => {
+        if (window.location.origin !== appOrigin) return;
+        try {
+          for (const key of Object.keys(window.sessionStorage)) {
+            if (key.startsWith("oidc.user:")) return;
+          }
+          for (const [key, value] of Object.entries(entries)) {
+            window.sessionStorage.setItem(key, value);
+          }
+        } catch {
+          // Storage is unavailable on opaque origins; nothing to seed.
+        }
+      },
+      { appOrigin: origin, entries: snapshot.session },
+    );
+  };
+
+  context.on("page", (page) => {
+    void seedPage(page);
+  });
+  await Promise.all(context.pages().map((page) => seedPage(page)));
+}
 
 export const test = base.extend<
   SharedContextFixtures,
@@ -80,7 +118,7 @@ export const test = base.extend<
               }
             });
           } else {
-            await seedSessionStorage(context, kind, appOrigin);
+            await seedLatestSessionOnNewPages(context, kind, appOrigin);
           }
 
           contexts.set(kind, context);
@@ -106,6 +144,16 @@ export const test = base.extend<
       await context.clearPermissions();
       await context.unrouteAll({ behavior: "ignoreErrors" });
     }
-    await use(context);
+    const existingPages = new Set(context.pages());
+    try {
+      await use(context);
+    } finally {
+      await Promise.all(
+        context
+          .pages()
+          .filter((page) => !existingPages.has(page))
+          .map((page) => page.close().catch(() => undefined)),
+      );
+    }
   },
 });

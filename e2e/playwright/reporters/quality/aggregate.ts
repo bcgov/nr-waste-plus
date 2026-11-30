@@ -54,6 +54,10 @@ export interface QualitySummary {
   a11yEvents: A11yEvent[];
   uiuxEvents: UiuxEvent[];
   lighthouseEvents: LighthouseEvent[];
+  run?: {
+    status?: string;
+    errors: string[];
+  };
 }
 
 type Attachment = TestResult["attachments"][number];
@@ -94,6 +98,7 @@ const isLighthouse = (event: QualityEvent): event is LighthouseEvent =>
 export function summarise(
   allTests: readonly SummarisableTest[],
   generatedAt = "",
+  run: QualitySummary["run"] = { errors: [] },
 ): QualitySummary {
   const totals: QualitySummary["totals"] = {
     total: allTests.length,
@@ -155,5 +160,6 @@ export function summarise(
       failed: lighthouseEvents.filter((event) => !event.passed).length,
     },
     failures,
+    run,
   };
 }

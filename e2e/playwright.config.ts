@@ -1,3 +1,6 @@
+import fs from "node:fs";
+import path from "node:path";
+
 import { defineConfig, devices } from "@playwright/test";
 import { defineBddConfig } from "playwright-bdd";
 import { baseURL, VIEWPORT } from "./playwright/env";
@@ -9,26 +12,18 @@ const LIGHTHOUSE_FEATURES = [
   "features/ux-quality.feature",
 ];
 
-// reporting_unit_details passed twice against PR12 after the Legacy-data tag
-// fix (CI run 46169823928), so its scenarios now run in the default journey.
-// lighthouse + ux-quality are first-class scenarios in their own project.
-const DEFAULT_FEATURES = [
-  "features/lighthouse.feature",
-  "features/ux-quality.feature",
-  "features/screen-load.feature",
-  "features/sso-smoke.feature",
-  "features/unauthorized-access.feature",
-  "features/theme-toggle.feature",
-  "features/search.feature",
-  "features/accessibility.feature",
-  "features/keyboard-navigation.feature",
-  "features/announcements.feature",
-  "features/logouts.feature",
-  "features/block_details.feature",
-  "features/login-button.feature",
-  "features/my-profile.feature",
-  "features/reporting_unit_details.feature",
-];
+function discoverFeatureFiles(): string[] {
+  const featuresDir = path.resolve(process.cwd(), "features");
+  try {
+    return fs
+      .readdirSync(featuresDir)
+      .filter((file) => file.endsWith(".feature"))
+      .sort((a, b) => a.localeCompare(b))
+      .map((file) => `features/${file}`);
+  } catch {
+    return [LOGOUTS_FEATURE, ...LIGHTHOUSE_FEATURES];
+  }
+}
 
 function featureSources(): string[] {
   if (process.env.PW_FEATURES) {
@@ -37,7 +32,9 @@ function featureSources(): string[] {
       .filter(Boolean);
   }
 
-  return DEFAULT_FEATURES;
+  // Discover all feature files so issue-generated upt_*.feature files are
+  // picked up by default while retaining the Lighthouse/logout project split.
+  return discoverFeatureFiles();
 }
 
 /*

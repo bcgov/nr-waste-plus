@@ -1,7 +1,13 @@
 import fs from "node:fs";
 import path from "node:path";
 
-import type { Reporter, TestCase, TestResult } from "@playwright/test/reporter";
+import type {
+  FullResult,
+  Reporter,
+  TestCase,
+  TestError,
+  TestResult,
+} from "@playwright/test/reporter";
 
 import {
   collect,
@@ -24,6 +30,7 @@ export class QualityReporter implements Reporter {
   private readonly outputDir: string;
   private readonly resultsByTest = new Map<string, TestResult[]>();
   private readonly testsByTest = new Map<string, SummarisableTest>();
+  private readonly globalErrors: string[] = [];
 
   constructor(options: QualityReporterOptions = {}) {
     this.outputDir = path.resolve(
@@ -58,10 +65,17 @@ export class QualityReporter implements Reporter {
     });
   }
 
-  onEnd(): void {
+  onError(error: TestError): void {
+    this.globalErrors.push(error.message ?? String(error));
+  }
+
+  onEnd(result?: FullResult): void {
     const tests = [...this.testsByTest.values()];
     const generatedAt = new Date().toISOString();
-    const summary: QualitySummary = summarise(tests, generatedAt);
+    const summary: QualitySummary = summarise(tests, generatedAt, {
+      status: result?.status,
+      errors: [...this.globalErrors],
+    });
     const checks: QualityChecks = { a11y: [], uiux: [], lighthouse: [] };
     for (const test of tests) {
       for (const event of test.events) checks[event.kind].push(event);
