@@ -113,6 +113,11 @@ jobs:
             npm ci
             npx playwright install-deps
             npx playwright install
+            # The mock realm private key is gitignored (`*.pem`), so a fresh
+            # checkout has no key material. Regenerate the keypair and the
+            # fixtures that depend on it before the Playwright suites sign
+            # their mock tokens.
+            node stub/keys/generate-mock-realm.mjs
             npm run test:e2e:${{ matrix.target }}
           dir: frontend
 

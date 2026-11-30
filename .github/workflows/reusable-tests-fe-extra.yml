@@ -46,6 +46,14 @@ jobs:
         run: npm ci
         working-directory: frontend
 
+      - name: Generate mock realm key material
+        # The mock realm private key is gitignored (`*.pem`), so a fresh
+        # checkout has no key material. Regenerate the keypair and the
+        # fixtures that depend on it before the Playwright suite signs its
+        # mock tokens.
+        run: node stub/keys/generate-mock-realm.mjs
+        working-directory: frontend
+
       - name: Frontend Tests
         run: npm run test:a11y
         working-directory: frontend
