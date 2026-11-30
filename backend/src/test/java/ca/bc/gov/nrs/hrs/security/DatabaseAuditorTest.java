@@ -25,15 +25,14 @@ class DatabaseAuditorTest {
   }
 
   @Test
-  @DisplayName("returns structured user id when ID token claims are present")
+  @DisplayName("returns structured user id when SSO claims are present")
   void shouldReturnStructuredUserIdWhenClaimsPresent() {
     Jwt jwt =
         jwt(
             Map.of(
                 "sub", "sub-123",
                 "identity_provider", "idir",
-                "custom:idp_username", "jdoe",
-                "custom:idp_user_id", "jdoe-id"));
+                "idir_username", "jdoe"));
     SecurityContextHolder.getContext()
         .setAuthentication(
             new JwtAuthenticationToken(jwt, AuthorityUtils.createAuthorityList("ROLE_USER")));

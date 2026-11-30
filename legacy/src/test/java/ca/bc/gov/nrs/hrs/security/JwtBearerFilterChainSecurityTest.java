@@ -196,7 +196,7 @@ class JwtBearerFilterChainSecurityTest {
         .expiresAt(expiresAt)
         .claim("client_roles", List.of("WASTE_PLUS_VIEWER"));
     if (clientId != null) {
-      claims.claim("client_id", clientId);
+      claims.claim("azp", clientId);
     }
     if (audience != null) {
       claims.audience(List.of(audience));

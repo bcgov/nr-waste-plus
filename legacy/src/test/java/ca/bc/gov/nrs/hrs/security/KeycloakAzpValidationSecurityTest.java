@@ -134,13 +134,13 @@ class KeycloakAzpValidationSecurityTest {
   }
 
   @Test
-  @DisplayName("a token without azp but with the legacy client_id is accepted (transitional)")
-  void missingAzpWithLegacyClientIdIsAccepted() throws Exception {
+  @DisplayName("a token without azp but with legacy client_id is rejected in SSO-only mode")
+  void missingAzpWithLegacyClientIdIsRejected() throws Exception {
     mockMvc
         .perform(
             get("/api/azp-probe")
                 .header("Authorization", "Bearer " + token(Map.of("client_id", CLIENT_ID))))
-        .andExpect(status().isOk());
+        .andExpect(status().isUnauthorized());
   }
 
   @Test

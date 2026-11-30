@@ -48,7 +48,7 @@ class DatabaseAuditorTest {
         .issuedAt(Instant.EPOCH)
         .expiresAt(Instant.EPOCH.plusSeconds(60))
         .claim("identity_provider", "idir")
-        .claim("custom:idp_username", "test-user")
+        .claim("idir_username", "test-user")
         .build();
     SecurityContextHolder.getContext().setAuthentication(
         UsernamePasswordAuthenticationToken.authenticated(jwt, "", java.util.List.of()));

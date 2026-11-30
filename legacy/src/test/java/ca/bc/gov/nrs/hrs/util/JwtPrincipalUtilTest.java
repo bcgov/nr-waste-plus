@@ -52,9 +52,9 @@ class JwtPrincipalUtilTest {
       "username, userid, ca.bc.gov.flnr.fam.dev, CA.BC.GOV.FLNR.FAM.DEV\\username",
       "username, userid, idir, IDIR\\username",
       "username, userid, bceidbusiness, BCEIDBUSINESS\\username",
-      "'', userid, ca.bc.gov.flnr.fam.dev, CA.BC.GOV.FLNR.FAM.DEV\\userid",
-      "'', userid, idir, IDIR\\userid",
-      "'', userid, bceidbusiness, BCEIDBUSINESS\\userid",
+      "'', userid, ca.bc.gov.flnr.fam.dev, CA.BC.GOV.FLNR.FAM.DEV\\USERID",
+      "'', userid, idir, IDIR\\USERID",
+      "'', userid, bceidbusiness, BCEIDBUSINESS\\USERID",
       "'', '','', ''"
   })
   @DisplayName("get userId returns userId prefixed with provider when userId is not blank")
@@ -81,12 +81,12 @@ class JwtPrincipalUtilTest {
       "username, userid, ca.bc.gov.flnr.fam.dev, username",
       "username, userid, idir, username",
       "username, userid, bceidbusiness, username",
-      "'', userid, ca.bc.gov.flnr.fam.dev, userid",
-      "'', userid, idir, userid",
-      "'', userid, bceidbusiness, userid",
+      "'', userid, ca.bc.gov.flnr.fam.dev, ''",
+      "'', userid, idir, ''",
+      "'', userid, bceidbusiness, ''",
       "'', '','', ''"
   })
-  @DisplayName("get idpUserName returns username or guid when present")
+  @DisplayName("get idpUserName returns username when present")
   void shouldGetIdpUsername(String idpUsername, String idpUserId, String idpName, String expected) {
     Map<String, Object> claims = new HashMap<>();
     claims.put("identity_provider", idpName);
