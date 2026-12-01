@@ -275,7 +275,7 @@
             <dependency>
                 <groupId>com.nimbusds</groupId>
                 <artifactId>nimbus-jose-jwt</artifactId>
-                <version>10.10</version>
+                <version>10.11</version>
             </dependency>
         </dependencies>
     </dependencyManagement>
@@ -547,7 +547,7 @@
                     <dependency>
                         <groupId>com.puppycrawl.tools</groupId>
                         <artifactId>checkstyle</artifactId>
-                        <version>14.4.0</version>
+                        <version>14.5.0</version>
                     </dependency>
                 </dependencies>
                 <configuration>
