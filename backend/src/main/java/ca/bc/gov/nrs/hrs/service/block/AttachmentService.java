@@ -572,6 +572,30 @@ public class AttachmentService {
   }
 
   /**
+   * Validates that the given attachment exists, is not deleted, and belongs to the specified block.
+   *
+   * @param blockId the expected owning block identifier
+   * @param attachmentId the attachment identifier to validate
+   */
+  @Transactional(readOnly = true)
+  public void validateBelongsToBlock(Long blockId, Long attachmentId) {
+    if (attachmentId == null) {
+      return;
+    }
+    BlockAttachmentEntity attachment =
+        attachmentRepository
+            .findByIdAndDeletedFalse(attachmentId)
+            .orElseThrow(
+                () ->
+                    new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "linkedAttachmentId does not belong to this block"));
+    if (!blockId.equals(attachment.getBlockId())) {
+      throw new ResponseStatusException(
+          HttpStatus.NOT_FOUND, "linkedAttachmentId does not belong to this block");
+    }
+  }
+
+  /**
    * Checks whether the specified attachment is considered valid evidence.
    *
    * <p>An attachment is valid if and only if it exists, is not deleted, has {@code status =
