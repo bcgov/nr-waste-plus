@@ -16,6 +16,6 @@ public interface BlockCommentRepository extends JpaRepository<BlockCommentEntity
   List<BlockCommentEntity> findByBlockIdAndDeletedFalseOrderByCreatedAtAscIdAsc(Long blockId);
 
   /** Finds active comments for a block and context ordered by creation timestamp ascending. */
-  List<BlockCommentEntity> findByBlockIdAndContextIgnoreCaseAndDeletedFalseOrderByCreatedAtAscIdAsc(
+  List<BlockCommentEntity> findByBlockIdAndContextAndDeletedFalseOrderByCreatedAtAscIdAsc(
       Long blockId, String context);
 }

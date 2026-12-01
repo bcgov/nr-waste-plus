@@ -86,7 +86,7 @@ public class BlockChildAccessSupport {
    * @param block target block
    */
   public void requireEditable(Jwt jwt, ReportingUnitEntity reportingUnit, BlockEntity block) {
-    String currentState = resolveBlockState(block.getId(), block.isDraft());
+    String currentState = resolveBlockState(statusEventRepository, block.getId(), block.isDraft());
     Role role = resolveActorRole(jwt, reportingUnit.getClientNumber());
     IdentityProvider provider = jwt != null ? JwtPrincipalUtil.getIdentityProvider(jwt) : null;
     TransitionEvaluationResult decision =
@@ -112,6 +112,17 @@ public class BlockChildAccessSupport {
    * @return effective {@link Role}
    */
   public Role resolveActorRole(Jwt jwt, String clientNumber) {
+    return resolveRole(jwt, clientNumber);
+  }
+
+  /**
+   * Resolves the caller's effective role for the given client number.
+   *
+   * @param jwt caller JWT principal
+   * @param clientNumber reporting unit client number
+   * @return effective {@link Role}
+   */
+  public static Role resolveRole(Jwt jwt, String clientNumber) {
     if (jwt == null) {
       return Role.VIEWER;
     }
@@ -132,6 +143,26 @@ public class BlockChildAccessSupport {
   }
 
   /**
+   * Resolves the current lifecycle state of a block from its latest status event, falling back to
+   * {@code DRAFT} or {@code SUBMITTED} based on {@code isDraft}.
+   *
+   * @param statusEventRepository repository for block status events
+   * @param blockId block identifier
+   * @param isDraft whether the block is marked as draft
+   * @return resolved lifecycle state code
+   */
+  public static String resolveBlockState(
+      StatusEventRepository statusEventRepository, Long blockId, boolean isDraft) {
+    return statusEventRepository
+        .findFirstByBlockIdOrderByCreatedAtDescIdDesc(blockId)
+        .map(StatusEventEntity::getStatus)
+        .orElse(
+            isDraft
+                ? TransitionPolicyService.STATE_DRAFT
+                : TransitionPolicyService.STATE_SUBMITTED);
+  }
+
+  /**
    * Touches and flushes the block entity so JPA increments its optimistic {@code revision} counter.
    *
    * @param block locked block entity
@@ -140,16 +171,6 @@ public class BlockChildAccessSupport {
   public Long bumpBlockRevision(BlockEntity block) {
     block.setUpdatedAt(Instant.now());
     return blockRepository.saveAndFlush(block).getRevision();
-  }
-
-  private String resolveBlockState(Long blockId, boolean isDraft) {
-    return statusEventRepository
-        .findFirstByBlockIdOrderByCreatedAtDescIdDesc(blockId)
-        .map(StatusEventEntity::getStatus)
-        .orElse(
-            isDraft
-                ? TransitionPolicyService.STATE_DRAFT
-                : TransitionPolicyService.STATE_SUBMITTED);
   }
 
   private void validateClientAccess(Jwt jwt, ReportingUnitEntity reportingUnit) {

@@ -25,6 +25,7 @@ import ca.bc.gov.nrs.hrs.repository.block.BlockRequirementRepository;
 import ca.bc.gov.nrs.hrs.repository.block.ReportingUnitRepository;
 import ca.bc.gov.nrs.hrs.repository.block.StatusEventRepository;
 import ca.bc.gov.nrs.hrs.security.ResourceScopeGuard;
+import ca.bc.gov.nrs.hrs.service.block.BlockChildAccessSupport;
 import ca.bc.gov.nrs.hrs.util.ConditionalRequestSupport;
 import ca.bc.gov.nrs.hrs.util.JwtPrincipalUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -365,33 +366,11 @@ public class LifecycleEventService {
   }
 
   private Role resolveActorRole(Jwt jwt, String clientNumber) {
-    if (jwt == null) {
-      return Role.VIEWER;
-    }
-    if (JwtPrincipalUtil.hasConcreteRole(jwt, Role.ADMIN)) {
-      return Role.ADMIN;
-    }
-    if (JwtPrincipalUtil.hasConcreteRole(jwt, Role.AREA)) {
-      return Role.AREA;
-    }
-    if (JwtPrincipalUtil.hasConcreteRole(jwt, Role.DISTRICT)) {
-      return Role.DISTRICT;
-    }
-    if (clientNumber != null
-        && JwtPrincipalUtil.hasAbstractRole(jwt, Role.SUBMITTER, clientNumber)) {
-      return Role.SUBMITTER;
-    }
-    return Role.VIEWER;
+    return BlockChildAccessSupport.resolveRole(jwt, clientNumber);
   }
 
   private String resolveBlockState(Long blockId, boolean isDraft) {
-    return statusEventRepository
-        .findFirstByBlockIdOrderByCreatedAtDescIdDesc(blockId)
-        .map(StatusEventEntity::getStatus)
-        .orElse(
-            isDraft
-                ? TransitionPolicyService.STATE_DRAFT
-                : TransitionPolicyService.STATE_SUBMITTED);
+    return BlockChildAccessSupport.resolveBlockState(statusEventRepository, blockId, isDraft);
   }
 
   private String resolveReportingUnitState(Long reportingUnitId) {

@@ -8,7 +8,6 @@ import ca.bc.gov.nrs.hrs.entity.block.ReportingUnitEntity;
 import ca.bc.gov.nrs.hrs.repository.block.BlockCommentRepository;
 import io.micrometer.observation.annotation.Observed;
 import io.micrometer.tracing.annotation.NewSpan;
-import java.time.Instant;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
@@ -50,12 +49,15 @@ public class BlockCommentService {
     accessSupport.loadAuthorizedReportingUnit(jwt, reportingUnitId);
     accessSupport.loadBlock(reportingUnitId, blockId);
 
-    List<BlockCommentEntity> entities =
-        StringUtils.isNotBlank(context)
-            ? commentRepository
-                .findByBlockIdAndContextIgnoreCaseAndDeletedFalseOrderByCreatedAtAscIdAsc(
-                    blockId, context.trim().toUpperCase(Locale.ROOT))
-            : commentRepository.findByBlockIdAndDeletedFalseOrderByCreatedAtAscIdAsc(blockId);
+    List<BlockCommentEntity> entities;
+    if (StringUtils.isNotBlank(context)) {
+      String normalizedContext = validateAndNormalizeContext(context);
+      entities =
+          commentRepository.findByBlockIdAndContextAndDeletedFalseOrderByCreatedAtAscIdAsc(
+              blockId, normalizedContext);
+    } else {
+      entities = commentRepository.findByBlockIdAndDeletedFalseOrderByCreatedAtAscIdAsc(blockId);
+    }
 
     return entities.stream().map(BlockCommentService::toResponse).toList();
   }
@@ -84,26 +86,12 @@ public class BlockCommentService {
           HttpStatus.FORBIDDEN, "Caller does not have permission to comment on this block.");
     }
 
-    String normalizedContext = request.context().trim().toUpperCase(Locale.ROOT);
-    if (!ALLOWED_CONTEXTS.contains(normalizedContext)) {
-      throw new ResponseStatusException(
-          HttpStatus.BAD_REQUEST,
-          String.format("Unsupported comment context '%s'.", normalizedContext));
-    }
-
-    String trimmedText = request.text().trim();
-    if (trimmedText.isEmpty() || trimmedText.length() > BlockCommentCreateRequest.MAX_TEXT_LENGTH) {
-      throw new ResponseStatusException(
-          HttpStatus.BAD_REQUEST,
-          String.format(
-              "Comment text must be between 1 and %d characters.",
-              BlockCommentCreateRequest.MAX_TEXT_LENGTH));
-    }
+    String normalizedContext = validateAndNormalizeContext(request.context());
 
     BlockCommentEntity entity = new BlockCommentEntity();
     entity.setBlockId(blockId);
     entity.setContext(normalizedContext);
-    entity.setComment(trimmedText);
+    entity.setComment(request.text());
 
     BlockCommentEntity saved = commentRepository.saveAndFlush(entity);
     log.info(
@@ -114,9 +102,22 @@ public class BlockCommentService {
     return toResponse(saved);
   }
 
+  private static String validateAndNormalizeContext(String context) {
+    String normalizedContext = context.trim().toUpperCase(Locale.ROOT);
+    if (!ALLOWED_CONTEXTS.contains(normalizedContext)) {
+      throw new ResponseStatusException(
+          HttpStatus.BAD_REQUEST,
+          String.format("Unsupported comment context '%s'.", normalizedContext));
+    }
+    return normalizedContext;
+  }
+
   private static BlockCommentResponse toResponse(BlockCommentEntity entity) {
-    Instant createdAt = entity.getCreatedAt() != null ? entity.getCreatedAt() : Instant.now();
     return new BlockCommentResponse(
-        entity.getId(), entity.getContext(), entity.getComment(), entity.getCreatedBy(), createdAt);
+        entity.getId(),
+        entity.getContext(),
+        entity.getComment(),
+        entity.getCreatedBy(),
+        entity.getCreatedAt());
   }
 }

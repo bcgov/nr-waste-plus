@@ -483,8 +483,10 @@ public class AttachmentService {
             .findByIdAndReportingUnitIdAndDeletedFalseForUpdate(blockId, reportingUnitId)
             .orElseThrow(() -> new BlockNotFoundException(blockId, reportingUnitId));
 
-    String currentState = resolveBlockState(blockId, block.isDraft());
-    Role role = resolveActorRole(jwt, reportingUnit.getClientNumber());
+    String currentState =
+        BlockChildAccessSupport.resolveBlockState(
+            statusEventRepository, blockId, block.isDraft());
+    Role role = BlockChildAccessSupport.resolveRole(jwt, reportingUnit.getClientNumber());
     IdentityProvider provider = jwt != null ? JwtPrincipalUtil.getIdentityProvider(jwt) : null;
     TransitionEvaluationResult editDecision =
         transitionPolicyService.canEdit(currentState, role, provider);
@@ -503,59 +505,29 @@ public class AttachmentService {
       throw new AttachmentNotFoundException(attachmentId, blockId);
     }
 
-    clearLinkedRequirements(block, attachmentId);
+    clearLinkedRequirements(blockId, attachmentId);
 
     attachment.setDeleted(true);
     attachmentRepository.save(attachment);
+
+    block.setUpdatedAt(Instant.now());
+    blockRepository.saveAndFlush(block);
 
     log.info("Attachment soft-deleted: id={}, blockId={}", attachmentId, blockId);
   }
 
   /**
-   * Clears any requirement answers referencing the given attachment within the same transaction and
-   * advances the block's optimistic revision so stale requirements ETags are rejected.
+   * Clears any requirement answers referencing the given attachment within the same transaction.
    */
-  private void clearLinkedRequirements(BlockEntity block, Long attachmentId) {
+  private void clearLinkedRequirements(Long blockId, Long attachmentId) {
     List<BlockRequirementEntity> linked =
         blockRequirementRepository.findByBlockIdAndLinkedAttachmentIdAndDeletedFalse(
-            block.getId(), attachmentId);
+            blockId, attachmentId);
     if (linked.isEmpty()) {
       return;
     }
     linked.forEach(req -> req.setLinkedAttachmentId(null));
     blockRequirementRepository.saveAll(linked);
-    block.setUpdatedAt(Instant.now());
-    blockRepository.saveAndFlush(block);
-  }
-
-  private String resolveBlockState(Long blockId, boolean isDraft) {
-    return statusEventRepository
-        .findFirstByBlockIdOrderByCreatedAtDescIdDesc(blockId)
-        .map(StatusEventEntity::getStatus)
-        .orElse(
-            isDraft
-                ? TransitionPolicyService.STATE_DRAFT
-                : TransitionPolicyService.STATE_SUBMITTED);
-  }
-
-  private Role resolveActorRole(Jwt jwt, String clientNumber) {
-    if (jwt == null) {
-      return Role.VIEWER;
-    }
-    if (JwtPrincipalUtil.hasConcreteRole(jwt, Role.ADMIN)) {
-      return Role.ADMIN;
-    }
-    if (JwtPrincipalUtil.hasConcreteRole(jwt, Role.AREA)) {
-      return Role.AREA;
-    }
-    if (JwtPrincipalUtil.hasConcreteRole(jwt, Role.DISTRICT)) {
-      return Role.DISTRICT;
-    }
-    if (clientNumber != null
-        && JwtPrincipalUtil.hasAbstractRole(jwt, Role.SUBMITTER, clientNumber)) {
-      return Role.SUBMITTER;
-    }
-    return Role.VIEWER;
   }
 
   private void throwEditNotAllowed(TransitionEvaluationResult decision, String currentState) {

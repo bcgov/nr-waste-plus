@@ -43,9 +43,8 @@ class BlockCommentServiceTest {
 
     BlockCommentEntity first = comment(1L, "SUBMISSION", "First note", Instant.parse("2026-01-01T00:00:00Z"));
     BlockCommentEntity second = comment(2L, "SUBMISSION", "Second note", Instant.parse("2026-01-02T00:00:00Z"));
-    when(commentRepository
-            .findByBlockIdAndContextIgnoreCaseAndDeletedFalseOrderByCreatedAtAscIdAsc(
-                BLOCK_ID, "SUBMISSION"))
+    when(commentRepository.findByBlockIdAndContextAndDeletedFalseOrderByCreatedAtAscIdAsc(
+            BLOCK_ID, "SUBMISSION"))
         .thenReturn(List.of(first, second));
 
     List<BlockCommentResponse> results =
@@ -54,6 +53,20 @@ class BlockCommentServiceTest {
     assertThat(results).hasSize(2);
     assertThat(results.get(0).commentId()).isEqualTo(1L);
     assertThat(results.get(1).commentId()).isEqualTo(2L);
+  }
+
+  @Test
+  @DisplayName("GET returns 400 when context filter is unsupported")
+  void listComments_unsupportedContext_throws400() {
+    when(accessSupport.loadAuthorizedReportingUnit(null, RU_ID)).thenReturn(reportingUnit());
+    when(accessSupport.loadBlock(RU_ID, BLOCK_ID)).thenReturn(block());
+
+    assertThatThrownBy(() -> service.listComments(null, RU_ID, BLOCK_ID, "INVALID"))
+        .isInstanceOf(ResponseStatusException.class)
+        .satisfies(
+            ex ->
+                assertThat(((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.BAD_REQUEST));
   }
 
   @Test
@@ -103,18 +116,17 @@ class BlockCommentServiceTest {
   }
 
   @Test
-  @DisplayName("POST returns 400 when comment text exceeds 2000 characters")
-  void createComment_tooLong_throws400() {
+  @DisplayName("POST returns 400 when comment context is unsupported")
+  void createComment_unsupportedContext_throws400() {
     ReportingUnitEntity ru = reportingUnit();
     when(accessSupport.loadAuthorizedReportingUnit(null, RU_ID)).thenReturn(ru);
     when(accessSupport.loadBlock(RU_ID, BLOCK_ID)).thenReturn(block());
     when(accessSupport.resolveActorRole(null, "00001234")).thenReturn(Role.SUBMITTER);
 
-    String longText = "a".repeat(2001);
     assertThatThrownBy(
             () ->
                 service.createComment(
-                    null, RU_ID, BLOCK_ID, new BlockCommentCreateRequest("SUBMISSION", longText)))
+                    null, RU_ID, BLOCK_ID, new BlockCommentCreateRequest("UNKNOWN", "Hello")))
         .isInstanceOf(ResponseStatusException.class)
         .satisfies(
             ex ->
