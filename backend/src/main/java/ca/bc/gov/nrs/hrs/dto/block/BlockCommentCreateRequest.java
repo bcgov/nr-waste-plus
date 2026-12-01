@@ -17,6 +17,12 @@ public record BlockCommentCreateRequest(
         @Size(max = MAX_TEXT_LENGTH, message = "text must not exceed 2000 characters")
         String text) {
 
-  /** Maximum comment text length. */
+  /** Maximum allowed length for a trimmed comment body. */
   public static final int MAX_TEXT_LENGTH = 2000;
+
+  /** Trims {@code context} and {@code text} prior to Bean Validation. */
+  public BlockCommentCreateRequest {
+    context = context != null ? context.trim() : null;
+    text = text != null ? text.trim() : null;
+  }
 }

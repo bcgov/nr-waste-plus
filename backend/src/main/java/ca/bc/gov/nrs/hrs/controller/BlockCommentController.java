@@ -5,13 +5,21 @@ import ca.bc.gov.nrs.hrs.dto.block.BlockCommentResponse;
 import ca.bc.gov.nrs.hrs.security.ResourceScopeGuard;
 import ca.bc.gov.nrs.hrs.service.block.BlockCommentService;
 import io.micrometer.observation.annotation.Observed;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
+import java.net.URI;
 import java.util.List;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import org.springframework.context.support.DefaultMessageSourceResolvable;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
+import org.springframework.http.ProblemDetail;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
+import org.springframework.web.bind.MethodArgumentNotValidException;
+import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
@@ -73,5 +81,32 @@ public class BlockCommentController {
     resourceScopeGuard.verify(jwt, reportingUnitId, "POST");
     return ResponseEntity.status(HttpStatus.CREATED)
         .body(commentService.createComment(jwt, reportingUnitId, blockId, request));
+  }
+
+  /**
+   * Maps Bean Validation errors on comment requests to {@code 400 Bad Request} per issue #1253.
+   *
+   * @param ex validation exception
+   * @param request current HTTP request
+   * @return {@code 400 Bad Request} problem detail
+   */
+  @ExceptionHandler(MethodArgumentNotValidException.class)
+  public ResponseEntity<ProblemDetail> handleValidationFailure(
+      MethodArgumentNotValidException ex, HttpServletRequest request) {
+    String detail =
+        ex.getBindingResult().getAllErrors().stream()
+            .map(DefaultMessageSourceResolvable::getDefaultMessage)
+            .filter(message -> message != null && !message.isBlank())
+            .distinct()
+            .collect(Collectors.joining("; "));
+
+    ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
+    problem.setTitle("Bad Request");
+    problem.setDetail(detail.isEmpty() ? "Validation failed" : detail);
+    problem.setInstance(URI.create(request.getRequestURI()));
+
+    return ResponseEntity.status(HttpStatus.BAD_REQUEST)
+        .contentType(MediaType.APPLICATION_PROBLEM_JSON)
+        .body(problem);
   }
 }

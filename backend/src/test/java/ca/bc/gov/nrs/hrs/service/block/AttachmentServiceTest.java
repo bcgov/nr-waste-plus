@@ -1217,6 +1217,7 @@ class AttachmentServiceTest {
 
     assertThat(req.getLinkedAttachmentId()).isNull();
     verify(blockRequirementRepository).saveAll(List.of(req));
+    verify(blockRepository).saveAndFlush(any(BlockEntity.class));
     assertThat(attachment.isDeleted()).isTrue();
     verify(attachmentRepository).save(attachment);
   }

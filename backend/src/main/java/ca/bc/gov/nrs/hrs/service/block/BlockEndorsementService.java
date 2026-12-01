@@ -180,7 +180,8 @@ public class BlockEndorsementService {
     if (jwt == null) {
       return DEFAULT_ACTOR_ID;
     }
-    String userId = JwtPrincipalUtil.getUserId(jwt);
+    String userId =
+        StringUtils.firstNonBlank(JwtPrincipalUtil.getUserId(jwt), jwt.getSubject());
     return StringUtils.isNotBlank(userId) ? StringUtils.left(userId, 128) : DEFAULT_ACTOR_ID;
   }
 

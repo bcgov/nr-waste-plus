@@ -41,6 +41,7 @@ import ca.bc.gov.nrs.hrs.util.JwtPrincipalUtil;
 import io.micrometer.observation.annotation.Observed;
 import io.micrometer.tracing.annotation.NewSpan;
 import jakarta.servlet.http.HttpServletRequest;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -502,7 +503,7 @@ public class AttachmentService {
       throw new AttachmentNotFoundException(attachmentId, blockId);
     }
 
-    clearLinkedRequirements(blockId, attachmentId);
+    clearLinkedRequirements(block, attachmentId);
 
     attachment.setDeleted(true);
     attachmentRepository.save(attachment);
@@ -511,18 +512,20 @@ public class AttachmentService {
   }
 
   /**
-   * Clears any requirement answers referencing the given attachment within the same transaction.
-   * Hook completed when requirement-to-attachment linking (#1253) is active.
+   * Clears any requirement answers referencing the given attachment within the same transaction and
+   * advances the block's optimistic revision so stale requirements ETags are rejected.
    */
-  private void clearLinkedRequirements(Long blockId, Long attachmentId) {
+  private void clearLinkedRequirements(BlockEntity block, Long attachmentId) {
     List<BlockRequirementEntity> linked =
         blockRequirementRepository.findByBlockIdAndLinkedAttachmentIdAndDeletedFalse(
-            blockId, attachmentId);
+            block.getId(), attachmentId);
     if (linked.isEmpty()) {
       return;
     }
     linked.forEach(req -> req.setLinkedAttachmentId(null));
     blockRequirementRepository.saveAll(linked);
+    block.setUpdatedAt(Instant.now());
+    blockRepository.saveAndFlush(block);
   }
 
   private String resolveBlockState(Long blockId, boolean isDraft) {

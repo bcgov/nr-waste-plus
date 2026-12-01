@@ -13,6 +13,7 @@ import ca.bc.gov.nrs.hrs.dto.block.BlockRequirementItemRequest;
 import ca.bc.gov.nrs.hrs.entity.block.BlockEntity;
 import ca.bc.gov.nrs.hrs.entity.block.BlockRequirementEntity;
 import ca.bc.gov.nrs.hrs.entity.block.ReportingUnitEntity;
+import ca.bc.gov.nrs.hrs.exception.ConditionalRequestException;
 import ca.bc.gov.nrs.hrs.repository.block.BlockRequirementRepository;
 import java.util.List;
 import java.util.Optional;
@@ -120,6 +121,32 @@ class BlockRequirementServiceTest {
               assertThat(rse.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
               assertThat(rse.getReason()).isEqualTo("linkedAttachmentId does not belong to this block");
             });
+  }
+
+  @Test
+  @DisplayName("GET -> delete -> stale PUT rejects pre-delete ETag with 412")
+  void updateRequirements_afterAttachmentDeleteBumpedRevision_throws412() {
+    ReportingUnitEntity ru = reportingUnit();
+    when(accessSupport.loadAuthorizedReportingUnit(null, RU_ID)).thenReturn(ru);
+    when(accessSupport.loadBlock(RU_ID, BLOCK_ID)).thenReturn(block(3L));
+    when(requirementRepository.findByBlockIdAndDeletedFalseOrderByIdAsc(BLOCK_ID))
+        .thenReturn(List.of(requirement("RATIONALE_REQUIRED", true, 501L)));
+
+    BlockAdditionalRequirementsResult getResult = service.getRequirements(null, RU_ID, BLOCK_ID);
+    assertThat(getResult.blockRevision()).isEqualTo(3L);
+
+    // Simulate AttachmentService.delete advancing block revision from 3 to 4
+    when(accessSupport.loadBlockForUpdate(RU_ID, BLOCK_ID)).thenReturn(block(4L));
+
+    MockHttpServletRequest staleReq = new MockHttpServletRequest();
+    staleReq.addHeader("If-Match", "\"3\"");
+
+    BlockAdditionalRequirementsRequest payload =
+        new BlockAdditionalRequirementsRequest(
+            List.of(new BlockRequirementItemRequest("RATIONALE_REQUIRED", false, null)));
+
+    assertThatThrownBy(() -> service.updateRequirements(staleReq, null, RU_ID, BLOCK_ID, payload))
+        .isInstanceOf(ConditionalRequestException.class);
   }
 
   private static ReportingUnitEntity reportingUnit() {

@@ -24,10 +24,12 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.jupiter.MockitoExtension;
 import org.springframework.http.HttpStatus;
 import org.springframework.mock.web.MockHttpServletRequest;
+import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.server.ResponseStatusException;
 
 @ExtendWith(MockitoExtension.class)
@@ -146,6 +148,33 @@ class BlockEndorsementServiceTest {
     assertThatThrownBy(() -> service.updateEndorsement(req, null, RU_ID, BLOCK_ID, payload))
         .isInstanceOf(ConditionalRequestException.class);
     verify(accessSupport).requireEditable(null, ru, block);
+  }
+
+  @Test
+  @DisplayName("PUT falls back to JWT sub claim when custom:idp_username and idp_user_id are absent")
+  void updateEndorsement_jwtWithoutIdpClaims_fallsBackToSub() {
+    Jwt jwt = Jwt.withTokenValue("token").header("alg", "none").subject("cognito-sub-123").build();
+    ReportingUnitEntity ru = reportingUnit();
+    BlockEntity block = block(1L);
+    when(accessSupport.loadAuthorizedReportingUnit(jwt, RU_ID)).thenReturn(ru);
+    when(accessSupport.loadBlockForUpdate(RU_ID, BLOCK_ID)).thenReturn(block);
+    when(accessSupport.bumpBlockRevision(block)).thenReturn(2L);
+    when(submitterRepository.findByBlockIdAndDeletedFalseOrderByIdAsc(BLOCK_ID))
+        .thenReturn(List.of());
+    when(sponsorRepository.findByBlockIdAndDeletedFalseOrderByIdAsc(BLOCK_ID))
+        .thenReturn(List.of());
+    when(submitterRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+    MockHttpServletRequest req = new MockHttpServletRequest();
+    req.addHeader("If-Match", "\"1\"");
+
+    EndorsementPersonDto person =
+        new EndorsementPersonDto("Jane", "Doe", "RPF", "1234", "jane@example.ca", null);
+    service.updateEndorsement(req, jwt, RU_ID, BLOCK_ID, new BlockEndorsementRequest(person, List.of()));
+
+    ArgumentCaptor<BlockSubmitterEntity> captor = ArgumentCaptor.forClass(BlockSubmitterEntity.class);
+    verify(submitterRepository).save(captor.capture());
+    assertThat(captor.getValue().getSubmitterId()).isEqualTo("cognito-sub-123");
   }
 
   private static ReportingUnitEntity reportingUnit() {

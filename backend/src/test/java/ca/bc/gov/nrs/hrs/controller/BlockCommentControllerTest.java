@@ -109,4 +109,94 @@ class BlockCommentControllerTest {
         .andExpect(jsonPath("$.commentId").value(1L))
         .andExpect(jsonPath("$.author").value("BCEID\\user1"));
   }
+
+  @Test
+  @DisplayName("POST /comments returns 400 when text is blank")
+  void createComment_blankText_returns400() throws Exception {
+    String body =
+        """
+        {
+          "context": "SUBMISSION",
+          "text": "   "
+        }
+        """;
+
+    mockMvc
+        .perform(
+            post("/api/reporting-units/10/100/comments")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  @DisplayName("POST /comments returns 400 when text is missing")
+  void createComment_missingText_returns400() throws Exception {
+    String body =
+        """
+        {
+          "context": "SUBMISSION"
+        }
+        """;
+
+    mockMvc
+        .perform(
+            post("/api/reporting-units/10/100/comments")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  @DisplayName("POST /comments returns 400 when trimmed text exceeds 2000 characters")
+  void createComment_overlongText_returns400() throws Exception {
+    String body =
+        String.format(
+            """
+            {
+              "context": "SUBMISSION",
+              "text": "%s"
+            }
+            """,
+            "a".repeat(2001));
+
+    mockMvc
+        .perform(
+            post("/api/reporting-units/10/100/comments")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  @DisplayName("POST /comments returns 201 when 2000 characters are padded with spaces")
+  void createComment_2000CharsWithSpaces_returns201() throws Exception {
+    String exact2000 = "a".repeat(2000);
+    when(commentService.createComment(nullable(Jwt.class), eq(10L), eq(100L), any()))
+        .thenReturn(
+            new BlockCommentResponse(
+                2L,
+                "SUBMISSION",
+                exact2000,
+                "BCEID\\user1",
+                Instant.parse("2026-01-01T00:00:00Z")));
+
+    String body =
+        String.format(
+            """
+            {
+              "context": "SUBMISSION",
+              "text": "   %s   "
+            }
+            """,
+            exact2000);
+
+    mockMvc
+        .perform(
+            post("/api/reporting-units/10/100/comments")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.commentId").value(2L));
+  }
 }
