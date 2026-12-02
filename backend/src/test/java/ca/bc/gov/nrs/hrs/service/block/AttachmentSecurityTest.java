@@ -78,6 +78,9 @@ class AttachmentSecurityTest {
   @Mock
   private TransitionPolicyService transitionPolicyService;
 
+  @Mock
+  private BlockChildAccessSupport accessSupport;
+
   private InMemoryObjectStorageProvider storageProvider;
   private ObjectStorageProperties properties;
   private AttachmentService attachmentService;
@@ -102,7 +105,8 @@ class AttachmentSecurityTest {
             scanService,
             statusEventRepository,
             blockRequirementRepository,
-            transitionPolicyService);
+            transitionPolicyService,
+            accessSupport);
 
     ReportingUnitEntity ru = new ReportingUnitEntity();
     ru.setId(REPORTING_UNIT_ID);
