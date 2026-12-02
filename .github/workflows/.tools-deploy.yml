@@ -216,14 +216,3 @@ jobs:
             OC_TOKEN="$OC_TOKEN_TOOLS" OC_NAMESPACE=cffaf3-tools bash .github/scripts/run-with-oc-login.sh \
               bash .github/scripts/migrate-oracle-pr.sh cffaf3-tools "$PR_NUMBER" "$PR_BRANCH" "$RUN_ATTEMPT"
             bash .github/scripts/manage-deployment.sh start "$APP_NAMESPACE" "$APP_DEPLOYMENT"
-
-  results:
-    name: PR Results
-    needs: [deploy-minio, deploy-postgres, deploy-oracle]
-    if: always()
-    runs-on: ubuntu-26.04
-    timeout-minutes: 1
-    steps:
-      - uses: bcgov/actions/workflow-results@92b2d30258fc67af14cdaa1b6ffddbf6dce86118 # v0.17.0
-        with:
-          needs: ${{ toJson(needs) }}
