@@ -25,7 +25,6 @@ import ca.bc.gov.nrs.hrs.entity.block.StatusEventEntity;
 import ca.bc.gov.nrs.hrs.extensions.AbstractTestContainerIntegrationTest;
 import ca.bc.gov.nrs.hrs.extensions.WiremockLogNotifier;
 import ca.bc.gov.nrs.hrs.extensions.WithMockJwt;
-import ca.bc.gov.nrs.hrs.extensions.WithMockJwt;
 import ca.bc.gov.nrs.hrs.repository.block.BlockCalculationSnapshotRepository;
 import ca.bc.gov.nrs.hrs.repository.block.BlockRepository;
 import ca.bc.gov.nrs.hrs.repository.block.ReportingUnitRepository;
@@ -53,7 +52,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
-import org.springframework.transaction.support.TransactionTemplate;
 
 @AutoConfigureMockMvc(print = SYSTEM_OUT)
 @DisplayName("Integrated Test | Block Controller")
@@ -162,8 +160,6 @@ class BlockControllerIntegrationTest extends AbstractTestContainerIntegrationTes
   private BlockCalculationSnapshotRepository snapshotRepository;
   @Autowired
   private JdbcTemplate jdbcTemplate;
-  @Autowired
-  private TransactionTemplate transactionTemplate;
   @Autowired
   private CircuitBreakerRegistry circuitBreakerRegistry;
   @Autowired
