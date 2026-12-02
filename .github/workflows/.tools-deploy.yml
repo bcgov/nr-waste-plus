@@ -121,7 +121,6 @@ jobs:
           GITHUB_RUN_ATTEMPT: ${{ github.run_attempt }}
           OC_CLI_VERSION: "4.18"
           OBJECT_STORAGE_BUCKET: ${{ secrets.OBJECT_STORAGE_BUCKET || 'nr-waste' }}-pr-${{ github.event.number }}
-          OBJECT_STORAGE_REGION: ${{ secrets.OBJECT_STORAGE_REGION || 'ca-central-1' }}
         run: bash .github/scripts/seed-minio-bucket.sh
 
   deploy-postgres:

@@ -2,13 +2,13 @@
 #
 # seed-minio-bucket.sh — Seed a PR MinIO bucket and verify presigned PUT/GET.
 # Requires OC_SERVER, OC_TOKEN, OC_NAMESPACE, PR_NUMBER, OBJECT_STORAGE_BUCKET.
-# OC_CLI_VERSION and OBJECT_STORAGE_REGION are optional.
+# OC_CLI_VERSION is optional and defaults to 4.18.
 
 set -uo pipefail
 
 OC_CLI_VERSION="${OC_CLI_VERSION:-4.18}"
-OBJECT_STORAGE_REGION="${OBJECT_STORAGE_REGION:-ca-central-1}"
 OC=(oc --request-timeout=15s)
+JOB_TEMPLATE="nr-waste-plus-tools-minio-presign"
 
 retry() {
   local attempts="$1"
@@ -30,135 +30,16 @@ login() {
 }
 
 create_job() {
-  # Create a standalone per-PR Job instead of instantiating from a shared
-  # CronJob so concurrent PRs cannot garbage-collect each other's running Jobs.
-  cat <<EOF | "${OC[@]}" apply -f -
-apiVersion: batch/v1
-kind: Job
-metadata:
-  name: ${JOB_NAME}
-  namespace: ${OC_NAMESPACE}
-  labels:
-    app: nr-waste-plus-tools
-    pr-number: "${PR_NUMBER}"
-spec:
-  backoffLimit: 0
-  activeDeadlineSeconds: 300
-  ttlSecondsAfterFinished: 600
-  template:
-    metadata:
-      labels:
-        app: nr-waste-plus-tools
-        pr-number: "${PR_NUMBER}"
-    spec:
-      restartPolicy: Never
-      securityContext:
-        runAsNonRoot: true
-        seccompProfile:
-          type: RuntimeDefault
-      containers:
-        - name: presign-smoke
-          image: python:3.12-slim
-          imagePullPolicy: IfNotPresent
-          securityContext:
-            allowPrivilegeEscalation: false
-            capabilities:
-              drop:
-                - ALL
-          command:
-            - /bin/sh
-            - -c
-          args:
-            - |
-              set -eu
-              export HOME=/tmp
-              pip install --quiet --no-cache-dir --target=/tmp/pylibs boto3==1.35.0
-              export PYTHONPATH=/tmp/pylibs
-              python - <<'PY'
-              import os
-              import urllib.request
-
-              import boto3
-              from botocore.config import Config
-
-              endpoint = os.environ["MINIO_ENDPOINT"]
-              base = os.environ["BASE_BUCKET"]
-              pr = os.environ.get("PR_NUMBER", "0")
-              bucket = base if pr in ("", "0") else f"{base}-pr-{pr}"
-              key = "smoke-test-presigned.txt"
-              payload = b"smoke-test-presigned-payload"
-
-              s3 = boto3.client(
-                  "s3",
-                  endpoint_url=endpoint,
-                  aws_access_key_id=os.environ["MINIO_ROOT_USER"],
-                  aws_secret_access_key=os.environ["MINIO_ROOT_PASSWORD"],
-                  region_name=os.environ.get("OBJECT_STORAGE_REGION", "ca-central-1"),
-                  config=Config(
-                      signature_version="s3v4",
-                      s3={"addressing_style": "path"},
-                  ),
-              )
-
-              try:
-                  s3.head_bucket(Bucket=bucket)
-              except s3.exceptions.ClientError:
-                  s3.create_bucket(Bucket=bucket)
-
-              put_url = s3.generate_presigned_url(
-                  "put_object",
-                  Params={"Bucket": bucket, "Key": key},
-                  ExpiresIn=300,
-              )
-              get_url = s3.generate_presigned_url(
-                  "get_object",
-                  Params={"Bucket": bucket, "Key": key},
-                  ExpiresIn=300,
-              )
-
-              request = urllib.request.Request(put_url, data=payload, method="PUT")
-              with urllib.request.urlopen(request) as response:
-                  if response.status != 200:
-                      raise SystemExit(f"presigned PUT failed: HTTP {response.status}")
-
-              with urllib.request.urlopen(get_url) as response:
-                  fetched = response.read()
-              if fetched != payload:
-                  raise SystemExit(f"presigned GET payload mismatch: {fetched!r}")
-
-              s3.delete_object(Bucket=bucket, Key=key)
-              print(f"Presigned PUT and GET verified against {endpoint} (bucket {bucket}).")
-              PY
-          env:
-            - name: MINIO_ENDPOINT
-              value: http://nr-waste-plus-tools-minio.${OC_NAMESPACE}.svc.cluster.local:9000
-            - name: MINIO_ROOT_USER
-              valueFrom:
-                secretKeyRef:
-                  name: nr-waste-plus-tools-minio
-                  key: root-user
-            - name: MINIO_ROOT_PASSWORD
-              valueFrom:
-                secretKeyRef:
-                  name: nr-waste-plus-tools-minio
-                  key: root-password
-            - name: BASE_BUCKET
-              valueFrom:
-                secretKeyRef:
-                  name: nr-waste-plus-tools-minio
-                  key: bucket
-            - name: PR_NUMBER
-              value: "${PR_NUMBER}"
-            - name: OBJECT_STORAGE_REGION
-              value: "${OBJECT_STORAGE_REGION}"
-          resources:
-            requests:
-              cpu: 25m
-              memory: 64Mi
-            limits:
-              cpu: 200m
-              memory: 256Mi
-EOF
+  local rendered patched
+  rendered=$("${OC[@]}" create job --from="cronjob/${JOB_TEMPLATE}" "${JOB_NAME}" \
+    -n "${OC_NAMESPACE}" --dry-run=client -o yaml) || return 1
+  patched=$(printf '%s\n' "${rendered}" \
+    | sed "/name: PR_NUMBER/{n;s/value: \"0\"/value: \"${PR_NUMBER}\"/;}")
+  printf '%s\n' "${patched}" | grep -q "value: \"${PR_NUMBER}\"" || {
+    echo "::error::PR_NUMBER was not patched into the ${JOB_NAME} job template."
+    return 1
+  }
+  printf '%s\n' "${patched}" | "${OC[@]}" apply -f -
 }
 
 remove_bucket() {

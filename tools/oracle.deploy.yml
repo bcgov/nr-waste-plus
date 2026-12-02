@@ -189,7 +189,7 @@ objects:
                   args:
                     - |
                       echo "Downloading zip file from GitHub repository bcgov/nr-waste-plus/ branch ${BRANCH_NAME}"
-                      curl -fL --connect-timeout 15 --max-time 120 --retry 3 "https://github.com/bcgov/nr-waste-plus/archive/refs/heads/${BRANCH_NAME}.zip" -o /data/nr-waste-plus.zip
+                      curl -fL https://github.com/bcgov/nr-waste-plus/archive/refs/heads/${BRANCH_NAME}.zip -o /data/nr-waste-plus.zip
 
                       unzip -q /data/nr-waste-plus.zip -d /data
                       MIGRATION_DIR=$(find "/data" -type d -path "*/legacy/src/test/resources/db/migration" -print -quit)
