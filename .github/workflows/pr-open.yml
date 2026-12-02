@@ -56,24 +56,8 @@ jobs:
     permissions:
       contents: read
       packages: write
+    secrets: inherit
     uses: ./.github/workflows/.tools-deploy.yml
-    secrets:
-      oc_server: ${{ secrets.oc_server }}
-      oc_token_tools: ${{ secrets.oc_token_tools }}
-      oc_token: ${{ secrets.oc_token }}
-      oc_namespace: ${{ secrets.OC_NAMESPACE }}
-      MINIO_ROOT_USER: ${{ secrets.MINIO_ROOT_USER }}
-      MINIO_ROOT_PASSWORD: ${{ secrets.MINIO_ROOT_PASSWORD }}
-      OBJECT_STORAGE_BUCKET: ${{ secrets.OBJECT_STORAGE_BUCKET }}
-      OBJECT_STORAGE_REGION: ${{ secrets.OBJECT_STORAGE_REGION }}
-      POSTGRES_HOST: ${{ secrets.POSTGRES_HOST }}
-      POSTGRES_PORT: ${{ secrets.POSTGRES_PORT }}
-      POSTGRES_ADMIN_DATABASE: ${{ secrets.POSTGRES_ADMIN_DATABASE }}
-      PG_PR_USER: ${{ secrets.PG_PR_USER }}
-      PG_PR_PWD: ${{ secrets.PG_PR_PWD }}
-      POSTGRES_USERNAME: ${{ secrets.POSTGRES_USERNAME }}
-      POSTGRES_PASSWORD: ${{ secrets.POSTGRES_PASSWORD }}
-      ORACLEDB_PASSWORD: ${{ secrets.ORACLEDB_PASSWORD }}
 
   deploy:
     name: Deploy (${{ github.event.number }})

@@ -2,39 +2,6 @@ name: Tools deployment
 
 on:
   workflow_call:
-    secrets:
-      oc_server:
-        required: true
-      oc_token_tools:
-        required: true
-      oc_token:
-        required: true
-      oc_namespace:
-        required: true
-      MINIO_ROOT_USER:
-        required: true
-      MINIO_ROOT_PASSWORD:
-        required: true
-      OBJECT_STORAGE_BUCKET:
-        required: false
-      OBJECT_STORAGE_REGION:
-        required: false
-      POSTGRES_HOST:
-        required: true
-      POSTGRES_PORT:
-        required: true
-      POSTGRES_ADMIN_DATABASE:
-        required: true
-      PG_PR_USER:
-        required: true
-      PG_PR_PWD:
-        required: true
-      POSTGRES_USERNAME:
-        required: true
-      POSTGRES_PASSWORD:
-        required: true
-      ORACLEDB_PASSWORD:
-        required: true
 
 permissions: {}
 
