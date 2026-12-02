@@ -1,12 +1,7 @@
 name: Tools deployment
 
 on:
-  pull_request:
-
-concurrency:
-  # PR open and close use the same group, allowing only one at a time
-  group: tools-${{ github.event.number }}
-  cancel-in-progress: true
+  workflow_call:
 
 permissions: {}
 
@@ -52,20 +47,6 @@ jobs:
           # instance with empty (or shared) credentials.
           : "${MINIO_ROOT_USER:?MINIO_ROOT_USER repository secret is required}"
           : "${MINIO_ROOT_PASSWORD:?MINIO_ROOT_PASSWORD repository secret is required}"
-
-      - name: Remove the existing MinIO presign CronJob
-        uses: bcgov/action-oc-runner@111868d1fc50db0a40417ba321d865ef5c931bbd # v1.7.0
-        with:
-          oc_namespace: cffaf3-tools
-          oc_server: ${{ secrets.oc_server }}
-          oc_token: ${{ secrets.oc_token_tools }}
-          login_attempts: "8"
-          commands: |
-            # The MinIO server is deployed only when it is missing, so the
-            # existing Deployment, Service, PVC and Secret are left alone. The
-            # presign CronJob is the exception: its pod template has to match
-            # the current branch, so it is removed and recreated.
-            oc delete cronjob/nr-waste-plus-tools-minio-presign --ignore-not-found
 
       - name: Initializing MinIO Deployment
         uses: bcgov/action-deployer-openshift@e2d60eb9cacceb89c3b97d8dcf0a2c460eea5eab # v4.2.3
@@ -235,14 +216,3 @@ jobs:
             OC_TOKEN="$OC_TOKEN_TOOLS" OC_NAMESPACE=cffaf3-tools bash .github/scripts/run-with-oc-login.sh \
               bash .github/scripts/migrate-oracle-pr.sh cffaf3-tools "$PR_NUMBER" "$PR_BRANCH" "$RUN_ATTEMPT"
             bash .github/scripts/manage-deployment.sh start "$APP_NAMESPACE" "$APP_DEPLOYMENT"
-
-  results:
-    name: PR Results
-    needs: [deploy-minio, deploy-postgres, deploy-oracle]
-    if: always()
-    runs-on: ubuntu-26.04
-    timeout-minutes: 1
-    steps:
-      - uses: bcgov/actions/workflow-results@01c3fa1c94c8ccea526ce718b40d8a93bb0a2279 # v0.16.0
-        with:
-          needs: ${{ toJson(needs) }}
