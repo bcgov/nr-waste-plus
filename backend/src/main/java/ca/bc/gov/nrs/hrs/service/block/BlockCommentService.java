@@ -80,6 +80,8 @@ public class BlockCommentService {
         accessSupport.loadAuthorizedReportingUnit(jwt, reportingUnitId);
     accessSupport.loadBlock(reportingUnitId, blockId);
 
+    // Comments stay open across block lifecycle states (including submitted/hold) so reviewers
+    // and submitters can collaborate; only read-only VIEWER callers are blocked with 403.
     Role role = accessSupport.resolveActorRole(jwt, reportingUnit.getClientNumber());
     if (role == Role.VIEWER) {
       throw new ResponseStatusException(

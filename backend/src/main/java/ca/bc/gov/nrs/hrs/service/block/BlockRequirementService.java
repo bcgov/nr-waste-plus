@@ -3,6 +3,7 @@ package ca.bc.gov.nrs.hrs.service.block;
 import ca.bc.gov.nrs.hrs.dto.block.BlockAdditionalRequirementsRequest;
 import ca.bc.gov.nrs.hrs.dto.block.BlockAdditionalRequirementsResponse;
 import ca.bc.gov.nrs.hrs.dto.block.BlockAdditionalRequirementsResult;
+import ca.bc.gov.nrs.hrs.dto.block.BlockRequirementCode;
 import ca.bc.gov.nrs.hrs.dto.block.BlockRequirementItemRequest;
 import ca.bc.gov.nrs.hrs.dto.block.BlockRequirementItemResponse;
 import ca.bc.gov.nrs.hrs.entity.block.BlockEntity;
@@ -34,9 +35,6 @@ import org.springframework.web.server.ResponseStatusException;
 @Slf4j
 @Observed
 public class BlockRequirementService {
-
-  private static final Set<String> DOCUMENT_REQUIRED_CODES =
-      Set.of("RATIONALE_REQUIRED", "BURNT_PILES");
 
   private final BlockChildAccessSupport accessSupport;
   private final BlockRequirementRepository requirementRepository;
@@ -141,10 +139,8 @@ public class BlockRequirementService {
 
   private static BlockRequirementItemResponse toItemResponse(BlockRequirementEntity entity) {
     boolean documentRequired =
-        Boolean.TRUE.equals(entity.getAnsweredYes())
-            && entity.getRequirementCode() != null
-            && DOCUMENT_REQUIRED_CODES.contains(
-                entity.getRequirementCode().trim().toUpperCase(Locale.ROOT));
+        BlockRequirementCode.isDocumentRequired(
+            entity.getRequirementCode(), entity.getAnsweredYes());
     return new BlockRequirementItemResponse(
         entity.getRequirementCode(),
         entity.getAnsweredYes(),

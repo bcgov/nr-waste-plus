@@ -6,6 +6,8 @@ import ca.bc.gov.nrs.hrs.configuration.LifecyclePolicyProperties.TransitionRule;
 import ca.bc.gov.nrs.hrs.dto.base.IdentityProvider;
 import ca.bc.gov.nrs.hrs.dto.base.Role;
 import ca.bc.gov.nrs.hrs.dto.block.AvailableLifecycleEventDto;
+import ca.bc.gov.nrs.hrs.entity.block.StatusEventEntity;
+import ca.bc.gov.nrs.hrs.repository.block.StatusEventRepository;
 import java.time.LocalDate;
 import java.time.ZoneOffset;
 import java.util.ArrayList;
@@ -300,6 +302,23 @@ public class TransitionPolicyService {
           String.format("Role '%s' cannot edit in state '%s'.", role, normalizedState));
     }
     return TransitionEvaluationResult.editAllowed();
+  }
+
+  /**
+   * Resolves the current lifecycle state of a block from its latest status event, falling back to
+   * {@code DRAFT} or {@code SUBMITTED} based on {@code isDraft}.
+   *
+   * @param statusEventRepository repository for block status events
+   * @param blockId block identifier
+   * @param isDraft whether the block is marked as draft
+   * @return resolved lifecycle state code
+   */
+  public static String resolveBlockState(
+      StatusEventRepository statusEventRepository, Long blockId, boolean isDraft) {
+    return statusEventRepository
+        .findFirstByBlockIdOrderByCreatedAtDescIdDesc(blockId)
+        .map(StatusEventEntity::getStatus)
+        .orElse(isDraft ? STATE_DRAFT : STATE_SUBMITTED);
   }
 
   /** Checks whether the given event name exists in the transition matrix. */

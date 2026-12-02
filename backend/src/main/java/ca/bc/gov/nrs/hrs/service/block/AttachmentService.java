@@ -34,6 +34,7 @@ import ca.bc.gov.nrs.hrs.repository.block.BlockRepository;
 import ca.bc.gov.nrs.hrs.repository.block.BlockRequirementRepository;
 import ca.bc.gov.nrs.hrs.repository.block.ReportingUnitRepository;
 import ca.bc.gov.nrs.hrs.repository.block.StatusEventRepository;
+import ca.bc.gov.nrs.hrs.security.ActorRoleResolver;
 import ca.bc.gov.nrs.hrs.service.lifecycle.TransitionEvaluationResult;
 import ca.bc.gov.nrs.hrs.service.lifecycle.TransitionPolicyService;
 import ca.bc.gov.nrs.hrs.util.ConditionalRequestSupport;
@@ -41,7 +42,6 @@ import ca.bc.gov.nrs.hrs.util.JwtPrincipalUtil;
 import io.micrometer.observation.annotation.Observed;
 import io.micrometer.tracing.annotation.NewSpan;
 import jakarta.servlet.http.HttpServletRequest;
-import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.stream.Collectors;
@@ -81,6 +81,7 @@ public class AttachmentService {
   private final StatusEventRepository statusEventRepository;
   private final BlockRequirementRepository blockRequirementRepository;
   private final TransitionPolicyService transitionPolicyService;
+  private final BlockChildAccessSupport accessSupport;
 
   /**
    * Registers an attempt to upload an attachment and returns a short-lived presigned PUT URL.
@@ -484,9 +485,9 @@ public class AttachmentService {
             .orElseThrow(() -> new BlockNotFoundException(blockId, reportingUnitId));
 
     String currentState =
-        BlockChildAccessSupport.resolveBlockState(
+        TransitionPolicyService.resolveBlockState(
             statusEventRepository, blockId, block.isDraft());
-    Role role = BlockChildAccessSupport.resolveRole(jwt, reportingUnit.getClientNumber());
+    Role role = ActorRoleResolver.resolveRole(jwt, reportingUnit.getClientNumber());
     IdentityProvider provider = jwt != null ? JwtPrincipalUtil.getIdentityProvider(jwt) : null;
     TransitionEvaluationResult editDecision =
         transitionPolicyService.canEdit(currentState, role, provider);
@@ -510,8 +511,7 @@ public class AttachmentService {
     attachment.setDeleted(true);
     attachmentRepository.save(attachment);
 
-    block.setUpdatedAt(Instant.now());
-    blockRepository.saveAndFlush(block);
+    accessSupport.bumpBlockRevision(block);
 
     log.info("Attachment soft-deleted: id={}, blockId={}", attachmentId, blockId);
   }

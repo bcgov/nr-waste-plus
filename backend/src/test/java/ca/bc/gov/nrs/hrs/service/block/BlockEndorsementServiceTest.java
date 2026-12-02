@@ -77,9 +77,10 @@ class BlockEndorsementServiceTest {
   @Test
   @DisplayName("PUT returns endorsementLetterRequired=false when sponsor matches submitter")
   void updateEndorsement_sponsorSameAsSubmitter_noLetterRequired() {
+    Jwt jwt = Jwt.withTokenValue("token").header("alg", "none").subject("sub-1").build();
     ReportingUnitEntity ru = reportingUnit();
     BlockEntity block = block(1L);
-    when(accessSupport.loadAuthorizedReportingUnit(null, RU_ID)).thenReturn(ru);
+    when(accessSupport.loadAuthorizedReportingUnit(jwt, RU_ID)).thenReturn(ru);
     when(accessSupport.loadBlockForUpdate(RU_ID, BLOCK_ID)).thenReturn(block);
     when(accessSupport.bumpBlockRevision(block)).thenReturn(2L);
     when(submitterRepository.findByBlockIdAndDeletedFalseOrderByIdAsc(BLOCK_ID))
@@ -100,7 +101,7 @@ class BlockEndorsementServiceTest {
                     "  jane ", " DOE ", "RPF", " 1234 ", "JANE@EXAMPLE.CA", "250-555-0100")));
 
     BlockEndorsementResult result =
-        service.updateEndorsement(req, null, RU_ID, BLOCK_ID, payload);
+        service.updateEndorsement(req, jwt, RU_ID, BLOCK_ID, payload);
 
     assertThat(result.blockRevision()).isEqualTo(2L);
     assertThat(result.response().endorsementLetterRequired()).isFalse();
@@ -109,9 +110,10 @@ class BlockEndorsementServiceTest {
   @Test
   @DisplayName("PUT returns 422 when sponsors exceed maxSponsors")
   void updateEndorsement_tooManySponsors_throws422() {
+    Jwt jwt = Jwt.withTokenValue("token").header("alg", "none").subject("sub-1").build();
     ReportingUnitEntity ru = reportingUnit();
     BlockEntity block = block(1L);
-    when(accessSupport.loadAuthorizedReportingUnit(null, RU_ID)).thenReturn(ru);
+    when(accessSupport.loadAuthorizedReportingUnit(jwt, RU_ID)).thenReturn(ru);
     when(accessSupport.loadBlockForUpdate(RU_ID, BLOCK_ID)).thenReturn(block);
 
     MockHttpServletRequest req = new MockHttpServletRequest();
@@ -122,7 +124,7 @@ class BlockEndorsementServiceTest {
     BlockEndorsementRequest payload =
         new BlockEndorsementRequest(person, List.of(person, person, person));
 
-    assertThatThrownBy(() -> service.updateEndorsement(req, null, RU_ID, BLOCK_ID, payload))
+    assertThatThrownBy(() -> service.updateEndorsement(req, jwt, RU_ID, BLOCK_ID, payload))
         .isInstanceOf(ResponseStatusException.class)
         .satisfies(
             ex ->
@@ -133,9 +135,10 @@ class BlockEndorsementServiceTest {
   @Test
   @DisplayName("PUT throws 412 when If-Match header is stale")
   void updateEndorsement_staleIfMatch_throws412() {
+    Jwt jwt = Jwt.withTokenValue("token").header("alg", "none").subject("sub-1").build();
     ReportingUnitEntity ru = reportingUnit();
     BlockEntity block = block(5L);
-    when(accessSupport.loadAuthorizedReportingUnit(null, RU_ID)).thenReturn(ru);
+    when(accessSupport.loadAuthorizedReportingUnit(jwt, RU_ID)).thenReturn(ru);
     when(accessSupport.loadBlockForUpdate(RU_ID, BLOCK_ID)).thenReturn(block);
 
     MockHttpServletRequest req = new MockHttpServletRequest();
@@ -145,9 +148,68 @@ class BlockEndorsementServiceTest {
         new EndorsementPersonDto("Jane", "Doe", "RPF", "1234", "jane@example.ca", null);
     BlockEndorsementRequest payload = new BlockEndorsementRequest(person, List.of());
 
-    assertThatThrownBy(() -> service.updateEndorsement(req, null, RU_ID, BLOCK_ID, payload))
+    assertThatThrownBy(() -> service.updateEndorsement(req, jwt, RU_ID, BLOCK_ID, payload))
         .isInstanceOf(ConditionalRequestException.class);
-    verify(accessSupport).requireEditable(null, ru, block);
+    verify(accessSupport).requireEditable(jwt, ru, block);
+  }
+
+  @Test
+  @DisplayName("PUT throws 401 when JWT principal is null")
+  void updateEndorsement_nullJwt_throws401() {
+    ReportingUnitEntity ru = reportingUnit();
+    BlockEntity block = block(1L);
+    when(accessSupport.loadAuthorizedReportingUnit(null, RU_ID)).thenReturn(ru);
+    when(accessSupport.loadBlockForUpdate(RU_ID, BLOCK_ID)).thenReturn(block);
+
+    MockHttpServletRequest req = new MockHttpServletRequest();
+    req.addHeader("If-Match", "\"1\"");
+
+    EndorsementPersonDto person =
+        new EndorsementPersonDto("Jane", "Doe", "RPF", "1234", "jane@example.ca", null);
+
+    assertThatThrownBy(
+            () ->
+                service.updateEndorsement(
+                    req, null, RU_ID, BLOCK_ID, new BlockEndorsementRequest(person, List.of())))
+        .isInstanceOf(ResponseStatusException.class)
+        .satisfies(
+            ex ->
+                assertThat(((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(HttpStatus.UNAUTHORIZED));
+  }
+
+  @Test
+  @DisplayName("PUT generates distinct sponsorId when sponsor has no licenceNo or email")
+  void updateEndorsement_sponsorWithoutKeys_doesNotReuseSubmitterId() {
+    Jwt jwt = Jwt.withTokenValue("token").header("alg", "none").subject("cognito-sub-123").build();
+    ReportingUnitEntity ru = reportingUnit();
+    BlockEntity block = block(1L);
+    when(accessSupport.loadAuthorizedReportingUnit(jwt, RU_ID)).thenReturn(ru);
+    when(accessSupport.loadBlockForUpdate(RU_ID, BLOCK_ID)).thenReturn(block);
+    when(accessSupport.bumpBlockRevision(block)).thenReturn(2L);
+    when(submitterRepository.findByBlockIdAndDeletedFalseOrderByIdAsc(BLOCK_ID))
+        .thenReturn(List.of());
+    when(sponsorRepository.findByBlockIdAndDeletedFalseOrderByIdAsc(BLOCK_ID))
+        .thenReturn(List.of());
+    when(submitterRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+    when(sponsorRepository.save(any())).thenAnswer(inv -> inv.getArgument(0));
+
+    MockHttpServletRequest req = new MockHttpServletRequest();
+    req.addHeader("If-Match", "\"1\"");
+
+    EndorsementPersonDto submitter =
+        new EndorsementPersonDto("Jane", "Doe", "RPF", "1234", "jane@example.ca", null);
+    EndorsementPersonDto sponsor =
+        new EndorsementPersonDto("John", "Smith", null, null, null, null);
+    service.updateEndorsement(
+        req, jwt, RU_ID, BLOCK_ID, new BlockEndorsementRequest(submitter, List.of(sponsor)));
+
+    ArgumentCaptor<BlockSponsorEntity> sponsorCaptor =
+        ArgumentCaptor.forClass(BlockSponsorEntity.class);
+    verify(sponsorRepository).save(sponsorCaptor.capture());
+    assertThat(sponsorCaptor.getValue().getSponsorId())
+        .isNotBlank()
+        .isNotEqualTo("cognito-sub-123");
   }
 
   @Test

@@ -4,12 +4,12 @@ import ca.bc.gov.nrs.hrs.dto.base.IdentityProvider;
 import ca.bc.gov.nrs.hrs.dto.base.Role;
 import ca.bc.gov.nrs.hrs.entity.block.BlockEntity;
 import ca.bc.gov.nrs.hrs.entity.block.ReportingUnitEntity;
-import ca.bc.gov.nrs.hrs.entity.block.StatusEventEntity;
 import ca.bc.gov.nrs.hrs.exception.BlockNotFoundException;
 import ca.bc.gov.nrs.hrs.exception.ReportingUnitNotFoundException;
 import ca.bc.gov.nrs.hrs.repository.block.BlockRepository;
 import ca.bc.gov.nrs.hrs.repository.block.ReportingUnitRepository;
 import ca.bc.gov.nrs.hrs.repository.block.StatusEventRepository;
+import ca.bc.gov.nrs.hrs.security.ActorRoleResolver;
 import ca.bc.gov.nrs.hrs.service.lifecycle.TransitionEvaluationResult;
 import ca.bc.gov.nrs.hrs.service.lifecycle.TransitionPolicyService;
 import ca.bc.gov.nrs.hrs.util.JwtPrincipalUtil;
@@ -86,7 +86,9 @@ public class BlockChildAccessSupport {
    * @param block target block
    */
   public void requireEditable(Jwt jwt, ReportingUnitEntity reportingUnit, BlockEntity block) {
-    String currentState = resolveBlockState(statusEventRepository, block.getId(), block.isDraft());
+    String currentState =
+        TransitionPolicyService.resolveBlockState(
+            statusEventRepository, block.getId(), block.isDraft());
     Role role = resolveActorRole(jwt, reportingUnit.getClientNumber());
     IdentityProvider provider = jwt != null ? JwtPrincipalUtil.getIdentityProvider(jwt) : null;
     TransitionEvaluationResult decision =
@@ -112,54 +114,7 @@ public class BlockChildAccessSupport {
    * @return effective {@link Role}
    */
   public Role resolveActorRole(Jwt jwt, String clientNumber) {
-    return resolveRole(jwt, clientNumber);
-  }
-
-  /**
-   * Resolves the caller's effective role for the given client number.
-   *
-   * @param jwt caller JWT principal
-   * @param clientNumber reporting unit client number
-   * @return effective {@link Role}
-   */
-  public static Role resolveRole(Jwt jwt, String clientNumber) {
-    if (jwt == null) {
-      return Role.VIEWER;
-    }
-    if (JwtPrincipalUtil.hasConcreteRole(jwt, Role.ADMIN)) {
-      return Role.ADMIN;
-    }
-    if (JwtPrincipalUtil.hasConcreteRole(jwt, Role.AREA)) {
-      return Role.AREA;
-    }
-    if (JwtPrincipalUtil.hasConcreteRole(jwt, Role.DISTRICT)) {
-      return Role.DISTRICT;
-    }
-    if (clientNumber != null
-        && JwtPrincipalUtil.hasAbstractRole(jwt, Role.SUBMITTER, clientNumber)) {
-      return Role.SUBMITTER;
-    }
-    return Role.VIEWER;
-  }
-
-  /**
-   * Resolves the current lifecycle state of a block from its latest status event, falling back to
-   * {@code DRAFT} or {@code SUBMITTED} based on {@code isDraft}.
-   *
-   * @param statusEventRepository repository for block status events
-   * @param blockId block identifier
-   * @param isDraft whether the block is marked as draft
-   * @return resolved lifecycle state code
-   */
-  public static String resolveBlockState(
-      StatusEventRepository statusEventRepository, Long blockId, boolean isDraft) {
-    return statusEventRepository
-        .findFirstByBlockIdOrderByCreatedAtDescIdDesc(blockId)
-        .map(StatusEventEntity::getStatus)
-        .orElse(
-            isDraft
-                ? TransitionPolicyService.STATE_DRAFT
-                : TransitionPolicyService.STATE_SUBMITTED);
+    return ActorRoleResolver.resolveRole(jwt, clientNumber);
   }
 
   /**

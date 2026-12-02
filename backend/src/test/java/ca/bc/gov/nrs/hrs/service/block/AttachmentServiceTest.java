@@ -100,6 +100,9 @@ class AttachmentServiceTest {
   @Mock
   private TransitionPolicyService transitionPolicyService;
 
+  @Mock
+  private BlockChildAccessSupport accessSupport;
+
   @InjectMocks
   private AttachmentService service;
 
@@ -1217,7 +1220,7 @@ class AttachmentServiceTest {
 
     assertThat(req.getLinkedAttachmentId()).isNull();
     verify(blockRequirementRepository).saveAll(List.of(req));
-    verify(blockRepository).saveAndFlush(any(BlockEntity.class));
+    verify(accessSupport).bumpBlockRevision(any(BlockEntity.class));
     assertThat(attachment.isDeleted()).isTrue();
     verify(attachmentRepository).save(attachment);
   }

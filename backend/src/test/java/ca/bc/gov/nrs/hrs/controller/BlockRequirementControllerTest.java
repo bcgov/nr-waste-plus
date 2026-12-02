@@ -111,4 +111,25 @@ class BlockRequirementControllerTest {
         .andExpect(status().isNotFound())
         .andExpect(jsonPath("$.detail").value("linkedAttachmentId does not belong to this block"));
   }
+
+  @Test
+  @DisplayName("PUT /additional-requirements returns 422 when answeredYes is missing")
+  void updateRequirements_missingAnsweredYes_returns422() throws Exception {
+    String body =
+        """
+        {
+          "requirements": [
+            { "requirementCode": "RATIONALE_REQUIRED" }
+          ]
+        }
+        """;
+
+    mockMvc
+        .perform(
+            put("/api/reporting-units/10/100/additional-requirements")
+                .header(HttpHeaders.IF_MATCH, "\"4\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(body))
+        .andExpect(status().isUnprocessableContent());
+  }
 }

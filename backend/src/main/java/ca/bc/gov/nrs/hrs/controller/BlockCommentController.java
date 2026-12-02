@@ -2,6 +2,7 @@ package ca.bc.gov.nrs.hrs.controller;
 
 import ca.bc.gov.nrs.hrs.dto.block.BlockCommentCreateRequest;
 import ca.bc.gov.nrs.hrs.dto.block.BlockCommentResponse;
+import ca.bc.gov.nrs.hrs.exception.ValidationProblemDetailsExceptionHandler;
 import ca.bc.gov.nrs.hrs.security.ResourceScopeGuard;
 import ca.bc.gov.nrs.hrs.service.block.BlockCommentService;
 import io.micrometer.observation.annotation.Observed;
@@ -9,9 +10,7 @@ import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.net.URI;
 import java.util.List;
-import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import org.springframework.context.support.DefaultMessageSourceResolvable;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.http.ProblemDetail;
@@ -93,12 +92,7 @@ public class BlockCommentController {
   @ExceptionHandler(MethodArgumentNotValidException.class)
   public ResponseEntity<ProblemDetail> handleValidationFailure(
       MethodArgumentNotValidException ex, HttpServletRequest request) {
-    String detail =
-        ex.getBindingResult().getAllErrors().stream()
-            .map(DefaultMessageSourceResolvable::getDefaultMessage)
-            .filter(message -> message != null && !message.isBlank())
-            .distinct()
-            .collect(Collectors.joining("; "));
+    String detail = ValidationProblemDetailsExceptionHandler.formatValidationDetail(ex);
 
     ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.BAD_REQUEST);
     problem.setTitle("Bad Request");

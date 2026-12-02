@@ -5,6 +5,7 @@ import ca.bc.gov.nrs.hrs.dto.base.Role;
 import ca.bc.gov.nrs.hrs.dto.block.AttachmentScanStatus;
 import ca.bc.gov.nrs.hrs.dto.block.AttachmentStatus;
 import ca.bc.gov.nrs.hrs.dto.block.AvailableLifecycleEventDto;
+import ca.bc.gov.nrs.hrs.dto.block.BlockRequirementCode;
 import ca.bc.gov.nrs.hrs.dto.block.LifecycleDetailsDto;
 import ca.bc.gov.nrs.hrs.dto.block.LifecycleEventRequestDto;
 import ca.bc.gov.nrs.hrs.dto.block.LifecycleEventResponseDto;
@@ -24,8 +25,8 @@ import ca.bc.gov.nrs.hrs.repository.block.BlockRepository;
 import ca.bc.gov.nrs.hrs.repository.block.BlockRequirementRepository;
 import ca.bc.gov.nrs.hrs.repository.block.ReportingUnitRepository;
 import ca.bc.gov.nrs.hrs.repository.block.StatusEventRepository;
+import ca.bc.gov.nrs.hrs.security.ActorRoleResolver;
 import ca.bc.gov.nrs.hrs.security.ResourceScopeGuard;
-import ca.bc.gov.nrs.hrs.service.block.BlockChildAccessSupport;
 import ca.bc.gov.nrs.hrs.util.ConditionalRequestSupport;
 import ca.bc.gov.nrs.hrs.util.JwtPrincipalUtil;
 import com.fasterxml.jackson.databind.ObjectMapper;
@@ -59,8 +60,6 @@ import org.springframework.web.server.ResponseStatusException;
 public class LifecycleEventService {
 
   private static final String CONTEXT_LIFECYCLE = "LIFECYCLE";
-  private static final String REQ_RATIONALE = "RATIONALE_REQUIRED";
-  private static final String REQ_BURNT_PILES = "BURNT_PILES";
   private static final String DETAIL_HAS_COMMENT = "hasComment";
   private static final String CODE_COMMENT_REQUIRED = "COMMENT_REQUIRED";
   private static final String CODE_PRECONDITION_FAILED = "PRECONDITION_FAILED";
@@ -366,11 +365,11 @@ public class LifecycleEventService {
   }
 
   private Role resolveActorRole(Jwt jwt, String clientNumber) {
-    return BlockChildAccessSupport.resolveRole(jwt, clientNumber);
+    return ActorRoleResolver.resolveRole(jwt, clientNumber);
   }
 
   private String resolveBlockState(Long blockId, boolean isDraft) {
-    return BlockChildAccessSupport.resolveBlockState(statusEventRepository, blockId, isDraft);
+    return TransitionPolicyService.resolveBlockState(statusEventRepository, blockId, isDraft);
   }
 
   private String resolveReportingUnitState(Long reportingUnitId) {
@@ -388,14 +387,20 @@ public class LifecycleEventService {
         requirements.stream()
             .anyMatch(
                 r ->
-                    REQ_RATIONALE.equalsIgnoreCase(r.getRequirementCode())
-                        && Boolean.TRUE.equals(r.getAnsweredYes()));
+                    BlockRequirementCode.RATIONALE_REQUIRED
+                            .name()
+                            .equalsIgnoreCase(r.getRequirementCode())
+                        && BlockRequirementCode.triggersHold(
+                            r.getRequirementCode(), r.getAnsweredYes()));
     boolean burntPiles =
         requirements.stream()
             .anyMatch(
                 r ->
-                    REQ_BURNT_PILES.equalsIgnoreCase(r.getRequirementCode())
-                        && Boolean.TRUE.equals(r.getAnsweredYes()));
+                    BlockRequirementCode.BURNT_PILES
+                            .name()
+                            .equalsIgnoreCase(r.getRequirementCode())
+                        && BlockRequirementCode.triggersHold(
+                            r.getRequirementCode(), r.getAnsweredYes()));
 
     LocalDate submissionDate =
         isPreSubmissionState(currentState)

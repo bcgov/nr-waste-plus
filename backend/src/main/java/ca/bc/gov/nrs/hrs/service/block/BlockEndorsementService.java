@@ -5,6 +5,7 @@ import ca.bc.gov.nrs.hrs.dto.block.BlockEndorsementRequest;
 import ca.bc.gov.nrs.hrs.dto.block.BlockEndorsementResponse;
 import ca.bc.gov.nrs.hrs.dto.block.BlockEndorsementResult;
 import ca.bc.gov.nrs.hrs.dto.block.EndorsementPersonDto;
+import ca.bc.gov.nrs.hrs.entity.SoftDeletableAuditableEntity;
 import ca.bc.gov.nrs.hrs.entity.block.BlockEntity;
 import ca.bc.gov.nrs.hrs.entity.block.BlockSponsorEntity;
 import ca.bc.gov.nrs.hrs.entity.block.BlockSubmitterEntity;
@@ -19,9 +20,11 @@ import jakarta.servlet.http.HttpServletRequest;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.apache.commons.lang3.StringUtils;
+import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.stereotype.Service;
@@ -37,8 +40,6 @@ import org.springframework.web.server.ResponseStatusException;
 @Slf4j
 @Observed
 public class BlockEndorsementService {
-
-  private static final String DEFAULT_ACTOR_ID = "SYSTEM";
 
   private final BlockChildAccessSupport accessSupport;
   private final BlockSubmitterRepository submitterRepository;
@@ -112,26 +113,18 @@ public class BlockEndorsementService {
 
     String actorId = resolveActorId(jwt);
 
-    List<BlockSubmitterEntity> existingSubmitters =
-        submitterRepository.findByBlockIdAndDeletedFalseOrderByIdAsc(blockId);
-    if (!existingSubmitters.isEmpty()) {
-      existingSubmitters.forEach(s -> s.setDeleted(true));
-      submitterRepository.saveAll(existingSubmitters);
-    }
-
-    List<BlockSponsorEntity> existingSponsors =
-        sponsorRepository.findByBlockIdAndDeletedFalseOrderByIdAsc(blockId);
-    if (!existingSponsors.isEmpty()) {
-      existingSponsors.forEach(s -> s.setDeleted(true));
-      sponsorRepository.saveAll(existingSponsors);
-    }
+    softDeleteAll(
+        submitterRepository.findByBlockIdAndDeletedFalseOrderByIdAsc(blockId),
+        submitterRepository);
+    softDeleteAll(
+        sponsorRepository.findByBlockIdAndDeletedFalseOrderByIdAsc(blockId), sponsorRepository);
 
     BlockSubmitterEntity savedSubmitter =
         submitterRepository.save(toSubmitterEntity(blockId, actorId, request.submitter()));
 
     List<BlockSponsorEntity> savedSponsors = new ArrayList<>(requestedSponsors.size());
     for (EndorsementPersonDto sponsorDto : requestedSponsors) {
-      savedSponsors.add(sponsorRepository.save(toSponsorEntity(blockId, actorId, sponsorDto)));
+      savedSponsors.add(sponsorRepository.save(toSponsorEntity(blockId, sponsorDto)));
     }
 
     Long updatedRevision = accessSupport.bumpBlockRevision(block);
@@ -150,6 +143,15 @@ public class BlockEndorsementService {
     return new BlockEndorsementResult(
         new BlockEndorsementResponse(submitterDto, sponsorDtos, endorsementLetterRequired),
         updatedRevision);
+  }
+
+  private static <T extends SoftDeletableAuditableEntity> void softDeleteAll(
+      List<T> entities, JpaRepository<T, Long> repository) {
+    if (entities.isEmpty()) {
+      return;
+    }
+    entities.forEach(entity -> entity.setDeleted(true));
+    repository.saveAll(entities);
   }
 
   /**
@@ -178,11 +180,15 @@ public class BlockEndorsementService {
 
   private static String resolveActorId(Jwt jwt) {
     if (jwt == null) {
-      return DEFAULT_ACTOR_ID;
+      throw new ResponseStatusException(HttpStatus.UNAUTHORIZED, "Authentication is required.");
     }
     String userId =
         StringUtils.firstNonBlank(JwtPrincipalUtil.getUserId(jwt), jwt.getSubject());
-    return StringUtils.isNotBlank(userId) ? StringUtils.left(userId, 128) : DEFAULT_ACTOR_ID;
+    if (StringUtils.isBlank(userId)) {
+      throw new ResponseStatusException(
+          HttpStatus.UNAUTHORIZED, "Authenticated principal has no user identifier.");
+    }
+    return StringUtils.left(userId, 128);
   }
 
   private static BlockSubmitterEntity toSubmitterEntity(
@@ -202,12 +208,12 @@ public class BlockEndorsementService {
     return entity;
   }
 
-  private static BlockSponsorEntity toSponsorEntity(
-      Long blockId, String actorId, EndorsementPersonDto dto) {
+  private static BlockSponsorEntity toSponsorEntity(Long blockId, EndorsementPersonDto dto) {
     BlockSponsorEntity entity = new BlockSponsorEntity();
     entity.setBlockId(blockId);
     String sponsorKey =
-        StringUtils.firstNonBlank(trimToNull(dto.licenceNo()), trimToNull(dto.email()), actorId);
+        StringUtils.firstNonBlank(
+            trimToNull(dto.licenceNo()), trimToNull(dto.email()), UUID.randomUUID().toString());
     entity.setSponsorId(StringUtils.left(sponsorKey, 128));
     String firstName = trimToNull(dto.firstName());
     String lastName = trimToNull(dto.lastName());

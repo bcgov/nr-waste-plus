@@ -231,14 +231,14 @@ class BlockChildAccessSupportTest {
     event.setStatus("HOLD");
     when(statusEventRepository.findFirstByBlockIdOrderByCreatedAtDescIdDesc(BLOCK_ID))
         .thenReturn(Optional.of(event));
-    assertThat(BlockChildAccessSupport.resolveBlockState(statusEventRepository, BLOCK_ID, true))
+    assertThat(TransitionPolicyService.resolveBlockState(statusEventRepository, BLOCK_ID, true))
         .isEqualTo("HOLD");
 
     when(statusEventRepository.findFirstByBlockIdOrderByCreatedAtDescIdDesc(BLOCK_ID))
         .thenReturn(Optional.empty());
-    assertThat(BlockChildAccessSupport.resolveBlockState(statusEventRepository, BLOCK_ID, true))
+    assertThat(TransitionPolicyService.resolveBlockState(statusEventRepository, BLOCK_ID, true))
         .isEqualTo(TransitionPolicyService.STATE_DRAFT);
-    assertThat(BlockChildAccessSupport.resolveBlockState(statusEventRepository, BLOCK_ID, false))
+    assertThat(TransitionPolicyService.resolveBlockState(statusEventRepository, BLOCK_ID, false))
         .isEqualTo(TransitionPolicyService.STATE_SUBMITTED);
   }
 

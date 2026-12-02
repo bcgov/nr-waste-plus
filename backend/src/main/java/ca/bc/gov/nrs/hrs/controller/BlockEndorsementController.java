@@ -10,7 +10,6 @@ import io.micrometer.observation.annotation.Observed;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import lombok.RequiredArgsConstructor;
-import org.springframework.http.HttpHeaders;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
@@ -50,7 +49,7 @@ public class BlockEndorsementController {
     resourceScopeGuard.verify(jwt, reportingUnitId, "GET");
     BlockEndorsementResult result =
         endorsementService.getEndorsement(jwt, reportingUnitId, blockId);
-    return withEtag(result);
+    return ConditionalRequestSupport.okWithEtag(result.response(), result.blockRevision());
   }
 
   /**
@@ -77,14 +76,6 @@ public class BlockEndorsementController {
     BlockEndorsementResult result =
         endorsementService.updateEndorsement(
             servletRequest, jwt, reportingUnitId, blockId, request);
-    return withEtag(result);
-  }
-
-  private static ResponseEntity<BlockEndorsementResponse> withEtag(BlockEndorsementResult result) {
-    var builder = ResponseEntity.ok();
-    if (result.blockRevision() != null) {
-      builder.header(HttpHeaders.ETAG, ConditionalRequestSupport.eTagOf(result.blockRevision()));
-    }
-    return builder.body(result.response());
+    return ConditionalRequestSupport.okWithEtag(result.response(), result.blockRevision());
   }
 }
