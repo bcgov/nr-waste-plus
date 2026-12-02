@@ -28,18 +28,20 @@ const selectPreferenceOption = (buttonSelector: string): void => {
   cy.get(buttonSelector, { timeout: 30_000 })
     .should("be.visible")
     .then(($button) => {
-      if ($button.hasClass("selected-district")) {
-        return;
+      const alreadySelected = $button.hasClass("selected-district");
+      if (!alreadySelected) {
+        cy.intercept("PUT", "**/api/users/preferences").as("savePreferences");
       }
-      cy.intercept("PUT", "**/api/users/preferences").as("savePreferences");
       cy.wrap($button).click();
       cy.get(buttonSelector, { timeout: 30_000 }).should(
         "have.class",
         "selected-district",
       );
-      cy.wait("@savePreferences", { timeout: 30_000 })
-        .its("response.statusCode")
-        .should("be.within", 200, 299);
+      if (!alreadySelected) {
+        cy.wait("@savePreferences", { timeout: 30_000 })
+          .its("response.statusCode")
+          .should("be.within", 200, 299);
+      }
     });
 };
 
