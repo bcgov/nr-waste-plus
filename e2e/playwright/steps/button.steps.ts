@@ -1,8 +1,37 @@
-import { expect } from "@playwright/test";
+import { expect, type Locator, type Page, type Response } from "@playwright/test";
 
 import { Given, Then, When } from "../fixtures";
 import { kindFromTags } from "../fixtures/shared-context.fixture.ts";
 import { button, clickButton } from "../support/locators.ts";
+
+const selectPreferenceOption = async (
+  page: Page,
+  target: Locator,
+): Promise<void> => {
+  await expect(target).toBeVisible({ timeout: 30_000 });
+  const alreadySelected = await target.evaluate((el) =>
+    el.classList.contains("selected-district"),
+  );
+
+  let saveResponse: Promise<Response> | undefined;
+  if (!alreadySelected) {
+    saveResponse = page.waitForResponse(
+      (response) =>
+        response.request().method() === "PUT" &&
+        response.url().includes("/api/users/preferences"),
+      { timeout: 30_000 },
+    );
+  }
+
+  await target.click();
+  await expect(target).toHaveClass(/selected-district/, { timeout: 30_000 });
+
+  if (saveResponse) {
+    const response = await saveResponse;
+    expect(response.status()).toBeGreaterThanOrEqual(200);
+    expect(response.status()).toBeLessThan(300);
+  }
+};
 
 // Cypress' findButton accepts both buttons and links; the ordered locator probe
 // in support/locators.ts keeps that contract without force clicks or sleeps.
@@ -36,9 +65,7 @@ When("I select the client {string}", async ({ page }, clientNumber: string) => {
     .getByTestId("header-panel")
     .getByTestId(`district-select-${clientNumber}`)
     .getByRole("button");
-  await expect(client).toBeVisible({ timeout: 30_000 });
-  await client.click();
-  await expect(client).toHaveClass(/selected-district/);
+  await selectPreferenceOption(page, client);
 });
 
 When("I select the district {string}", async ({ page }, districtName: string) => {
@@ -47,8 +74,7 @@ When("I select the district {string}", async ({ page }, districtName: string) =>
   const district = page
     .getByTestId("header-panel")
     .locator(`li[aria-label=${JSON.stringify(districtName)}] button`);
-  await expect(district).toBeVisible({ timeout: 30_000 });
-  await district.click();
+  await selectPreferenceOption(page, district);
 });
 
 When("I select no client", async ({ page }) => {
@@ -56,8 +82,7 @@ When("I select no client", async ({ page }) => {
     .getByTestId("header-panel")
     .getByTestId("district-select-none")
     .getByRole("button");
-  await expect(deselect).toBeVisible();
-  await deselect.click();
+  await selectPreferenceOption(page, deselect);
 });
 
 Then("no client should be selected", async ({ page }) => {

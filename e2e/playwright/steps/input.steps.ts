@@ -59,6 +59,12 @@ Then(
     await expect(combo).toBeVisible();
     await expect(combo).toBeEnabled();
     await combo.click();
+    // Reference-data dropdowns load asynchronously; wait until items exist before
+    // typing so the listbox does not filter an empty list to 0px height.
+    const listboxItems = combo
+      .locator("xpath=ancestor::*[contains(@class,'cds--list-box')][1]")
+      .locator('[role="option"], ul[role="listbox"] li');
+    await expect(listboxItems.first()).toBeVisible({ timeout: 30_000 });
     await combo.pressSequentially(option, { delay: 10 });
     const choice = autocompleteOption(page, option);
     await expect(choice).toBeVisible();
