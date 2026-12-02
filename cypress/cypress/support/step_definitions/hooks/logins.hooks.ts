@@ -1,4 +1,4 @@
-import { Before, Step } from "@badeball/cypress-cucumber-preprocessor";
+import { After, Before, Step } from "@badeball/cypress-cucumber-preprocessor";
 
 type Provider = "idir" | "bceid";
 
@@ -21,13 +21,39 @@ const SESSION_PROBE_PATH = "/api/users/preferences";
 
 /** Cognito namespaces its cookies as `<prefix>.<userId>.<tokenName>`. */
 const ACCESS_TOKEN_SUFFIX = ".accessToken";
+const ID_TOKEN_SUFFIX = ".idToken";
 const LAST_AUTH_USER_SUFFIX = ".LastAuthUser";
+const MIN_TOKEN_TTL_MS = 90_000;
 
 /** Resolved once per run; `/data/config.js` is injected at deploy time. */
 let backendOriginCache: string | null = null;
 
 /**
- * Reads the access token the app sends as `Authorization: Bearer`.
+ * Decodes a JWT payload and checks that its `exp` claim is still beyond `MIN_TOKEN_TTL_MS`.
+ */
+const assertTokenFresh = (jwt: string, label: string): void => {
+  const parts = jwt.split(".");
+  if (parts.length < 2) {
+    throw new Error(`Malformed Cognito ${label} cookie.`);
+  }
+  const base64Url = parts[1].replace(/-/g, "+").replace(/_/g, "/");
+  const base64 = base64Url.padEnd(
+    base64Url.length + ((4 - (base64Url.length % 4)) % 4),
+    "=",
+  );
+  const payload = JSON.parse(atob(base64)) as { exp?: number };
+  if (typeof payload.exp !== "number") {
+    throw new Error(`Missing exp claim in Cognito ${label} cookie.`);
+  }
+  const remainingMs = payload.exp * 1000 - Date.now();
+  expect(
+    remainingMs,
+    `Cognito ${label} remaining TTL must exceed ${MIN_TOKEN_TTL_MS}ms`,
+  ).to.be.greaterThan(MIN_TOKEN_TTL_MS);
+};
+
+/**
+ * Reads the access token (and verifies the sibling idToken) from Cognito cookies.
  *
  * `services/APIs.ts` resolves its token via `getUserAccessTokenFromCookie()`,
  * which reads `document.cookie` on the frontend origin. The backend lives on a
@@ -35,8 +61,7 @@ let backendOriginCache: string | null = null;
  * itself — the header has to be set explicitly from this cookie.
  *
  * @returns The current user's access token.
- * @throws When no access-token cookie exists, which means the session snapshot
- *   was captured before the OAuth callback finished storing tokens.
+ * @throws When no accessToken/idToken cookie exists or either is near expiry.
  */
 const readAccessToken = (): Cypress.Chainable<string> =>
   cy.getCookies({ log: false }).then((cookies) => {
@@ -44,21 +69,29 @@ const readAccessToken = (): Cypress.Chainable<string> =>
       cookies.find((cookie) => cookie.name.endsWith(suffix))?.value;
 
     // Mirror getUserAccessTokenFromCookie(): prefer the cookie namespaced by the
-    // current user id, then fall back to any access-token cookie.
+    // current user id, then fall back to any matching cookie.
     const lastAuthUser = bySuffix(LAST_AUTH_USER_SUFFIX);
-    const namespaced = lastAuthUser
-      ? bySuffix(`.${encodeURIComponent(lastAuthUser)}${ACCESS_TOKEN_SUFFIX}`)
-      : undefined;
-    const token = namespaced ?? bySuffix(ACCESS_TOKEN_SUFFIX);
+    const readNamespacedOrFallback = (suffix: string): string | undefined => {
+      const namespaced = lastAuthUser
+        ? bySuffix(`.${encodeURIComponent(lastAuthUser)}${suffix}`)
+        : undefined;
+      return namespaced ?? bySuffix(suffix);
+    };
 
-    if (!token) {
+    const accessToken = readNamespacedOrFallback(ACCESS_TOKEN_SUFFIX);
+    const idToken = readNamespacedOrFallback(ID_TOKEN_SUFFIX);
+
+    if (!accessToken || !idToken) {
       throw new Error(
-        "No Cognito accessToken cookie present: the session snapshot was taken " +
-          "before the OAuth callback finished exchanging its code.",
+        "Missing Cognito accessToken or idToken cookie: the session snapshot " +
+          "was incomplete or cleared.",
       );
     }
 
-    return token;
+    assertTokenFresh(accessToken, "accessToken");
+    assertTokenFresh(idToken, "idToken");
+
+    return accessToken;
   });
 
 /**
@@ -219,10 +252,17 @@ const doLogin = (
 
 Before({ tags: "@loginAsIDIR" }, function () {
   doLogin(this, "idir", "/search");
-  cy.waitForPageLoad(".cds--header__name");
+  cy.waitForPageLoad(".cds--header__name", 30_000);
 });
 
 Before({ tags: "@loginAsBCeID" }, function () {
   doLogin(this, "bceid", "/search");
-  cy.waitForPageLoad(".cds--header__name");
+  cy.waitForPageLoad(".cds--header__name", 30_000);
+});
+
+After({ tags: "@logsOut" }, () => {
+  // Sign-out revokes the Cognito refresh token server-side while the stateless
+  // accessToken still passes /api/users/preferences, which would cause later
+  // specs to replay a dead snapshot and fail fetchAuthSession() with HTTP 400.
+  Cypress.session.clearAllSavedSessions();
 });

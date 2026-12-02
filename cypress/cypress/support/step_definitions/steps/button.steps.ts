@@ -20,38 +20,48 @@ Then("the profile settings button should show {string}", (name: string) => {
     .should("contain.text", name);
 });
 
+/**
+ * Clicks a preference option button (client, district, or clear) and waits for
+ * the asynchronous `PUT /api/users/preferences` save when the selection changes.
+ */
+const selectPreferenceOption = (buttonSelector: string): void => {
+  cy.get(buttonSelector, { timeout: 30_000 })
+    .should("be.visible")
+    .then(($button) => {
+      if ($button.hasClass("selected-district")) {
+        return;
+      }
+      cy.intercept("PUT", "**/api/users/preferences").as("savePreferences");
+      cy.wrap($button).click();
+      cy.get(buttonSelector, { timeout: 30_000 }).should(
+        "have.class",
+        "selected-district",
+      );
+      cy.wait("@savePreferences", { timeout: 30_000 })
+        .its("response.statusCode")
+        .should("be.within", 200, 299);
+    });
+};
+
 When("I select the client {string}", (clientNumber: string) => {
-  const clientSelector = `[data-testid="header-panel"] [data-testid="district-select-${clientNumber}"]`;
-
-  cy.get(clientSelector, { timeout: 30_000 })
-    .should("be.visible")
-    .find("button")
-    .should("be.visible")
-    .click();
-
-  cy.get(clientSelector, { timeout: 30_000 })
-    .find("button", { timeout: 30_000 })
-    .should("have.class", "selected-district");
+  selectPreferenceOption(
+    `[data-testid="header-panel"] [data-testid="district-select-${clientNumber}"] button`,
+  );
 });
 
 When("I select the district {string}", (districtName: string) => {
   // Scope to the header panel and match the option by its aria-label. An
   // unscoped `button:contains(...)` would also match the profile action button,
   // which displays the already-selected district name, toggling the panel shut.
-  cy.get(
+  selectPreferenceOption(
     `[data-testid="header-panel"] li[aria-label="${districtName}"] button`,
-    { timeout: 30_000 },
-  )
-    .should("be.visible")
-    .click();
+  );
 });
 
 When("I select no client", () => {
-  cy.get(
+  selectPreferenceOption(
     '[data-testid="header-panel"] [data-testid="district-select-none"] button',
-  )
-    .should("be.visible")
-    .click();
+  );
 });
 
 Then("no client should be selected", () => {

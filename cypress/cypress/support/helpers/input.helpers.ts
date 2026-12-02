@@ -37,8 +37,16 @@ export const selectFromFilterableDropdown = (label: string, option: string) => {
   cy.get(`input[placeholder="${label}"]`, { timeout: 10000 })
     .should("be.visible")
     .should("not.be.disabled")
-    .click()
-    .type(option);
+    .click();
+
+  // Reference-data dropdowns load asynchronously; wait until items exist before
+  // typing so the listbox does not filter an empty list to 0px height.
+  cy.get(`input[placeholder="${label}"]`)
+    .closest(".cds--list-box")
+    .find('ul[role="listbox"] li', { timeout: 30_000 })
+    .should("have.length.greaterThan", 0);
+
+  cy.get(`input[placeholder="${label}"]`).type(option);
 
   cy.get(`input[placeholder="${label}"]`)
     .closest(".cds--list-box")
