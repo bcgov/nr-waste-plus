@@ -41,8 +41,8 @@ for login and test-authentication details.
 The frontend is a React and TypeScript single-page application built with Vite
 and Carbon Design System components. It presents the reporting and search
 workflows, then uses client-side services to call the backend API. Authentication
-uses the application's Cognito/FAM integration; local browser tests can use the
-mock-auth flow described below.
+uses the application's Keycloak/CSS SSO integration through FAM; local browser
+tests can use the mock-auth flow described below.
 
 The UI is organized around application pages and reusable components. Shared
 services handle API requests, while common hooks and state support data used
@@ -56,8 +56,8 @@ describe the main boundaries.
 The Playwright end-to-end suite runs against a production build served by Vite
 preview, not the Vite development server. The default E2E command enables mock
 authentication; it is useful for local browser coverage but does not verify a
-real BCeID or IDIR login. The separate [`cypress/`](../cypress/README.md) module
-contains Gherkin user-journey scenarios.
+real BCeID or IDIR login. The separate [`e2e/`](../e2e/README.md)
+module contains Gherkin E2E scenarios.
 
 ### Quick start: mock authentication
 
@@ -74,15 +74,16 @@ npx playwright install chromium
 npm run test:e2e
 ```
 
-The test command sets `VITE_MOCK_AUTH=true`; the mock flow uses a synthetic
-Cognito JWT cookie instead of navigating through real login. Local environment
+The test command sets `VITE_MOCK_AUTH=true`; the mock flow injects a synthetic
+session/JWT instead of navigating through real login. Local environment
 configuration can be supplied through an ignored `.env` file:
 
 <!-- markdownlint-disable MD013 -->
 | Variable | Required | Description |
 | --- | --- | --- |
-| `VITE_MOCK_AUTH` | For local mock-auth runs | Set to `true` to skip real login and inject the mock JWT cookie. |
-| `VITE_USER_POOLS_WEB_CLIENT_ID` | Yes | Cognito User Pool client ID; mock auth accepts any non-empty value. |
+| `VITE_MOCK_AUTH` | For local mock-auth runs | Set to `true` to skip real login and inject the mock session/JWT. |
+| `VITE_KEYCLOAK_URL` | Yes | Keycloak/CSS SSO base URL used by the app auth configuration. |
+| `VITE_KEYCLOAK_CLIENT_ID` | Yes | Keycloak/CSS SSO client ID; mock auth accepts any non-empty value. |
 | `BCEID_USERNAME` / `BCEID_PASSWORD` | Real auth only | BCeID credentials for a real login flow. |
 | `IDIR_USERNAME` / `IDIR_PASSWORD` | Real auth only | IDIR credentials for a real login flow. |
 | `RUN_A11Y_TESTS` | Optional | Set to `true` to include the `a11y-chromium` project (`*.a11y.test.*`). |

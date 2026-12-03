@@ -68,20 +68,24 @@ public class WithMockJwtSecurityContextFactory implements WithSecurityContextFac
    * Creates standard claims map for mock authentication.
    *
    * @param value subject identifier
-   * @param cognitoGroups list of Cognito groups
+   * @param roles list of role/group names
    * @param idp identity provider name
    * @param displayName user display name
    * @param email user email address
    * @return map of claim keys and values
    */
   public static Map<String, Object> createClaims(
-      String value, List<String> cognitoGroups, String idp, String displayName, String email) {
+      String value, List<String> roles, String idp, String displayName, String email) {
     Map<String, Object> claims = new HashMap<>();
     claims.put("sub", value);
-    claims.put("cognito:groups", cognitoGroups);
-    claims.put("custom:idp_name", idp);
-    claims.put("custom:idp_username", value);
-    claims.put("custom:idp_display_name", displayName);
+    claims.put("client_roles", roles);
+    claims.put("identity_provider", idp);
+    if ("bceidbusiness".equalsIgnoreCase(idp) || "bceid".equalsIgnoreCase(idp)) {
+      claims.put("bceid_username", value);
+    } else {
+      claims.put("idir_username", value);
+    }
+    claims.put("display_name", displayName);
     claims.put("email", email);
     return claims;
   }

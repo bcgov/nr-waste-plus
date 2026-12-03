@@ -243,10 +243,8 @@ public class JwtRoleChecker {
     if (jwt == null) {
       return false;
     }
-    List<String> groups = jwt.getClaimAsStringList("cognito:groups");
-    Collection<SimpleGrantedAuthority> authorities = groups != null
-        ? groups.stream().map(SimpleGrantedAuthority::new).toList()
-        : List.of();
+    Collection<SimpleGrantedAuthority> authorities =
+        JwtPrincipalUtil.getGroups(jwt).stream().map(SimpleGrantedAuthority::new).toList();
     return isValidRouteGatePrincipal(new JwtAuthenticationToken(jwt, authorities));
   }
 

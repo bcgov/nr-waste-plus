@@ -114,8 +114,8 @@ class LifecycleEventServiceTest {
     submitterJwt =
         Jwt.withTokenValue("mock-token")
             .header("alg", "none")
-            .claim("custom:idp_name", "bceidbusiness")
-            .claim("cognito:groups", List.of("WASTE_PLUS_SUBMITTER_" + CLIENT_NUMBER))
+            .claim("identity_provider", "bceidbusiness")
+            .claim("client_roles", List.of("WASTE_PLUS_SUBMITTER_" + CLIENT_NUMBER))
             .build();
   }
 
@@ -514,8 +514,8 @@ class LifecycleEventServiceTest {
       Jwt districtJwt =
           Jwt.withTokenValue("idir-token")
               .header("alg", "none")
-              .claim("custom:idp_name", "idir")
-              .claim("cognito:groups", List.of("WASTE_PLUS_DISTRICT_DKA"))
+              .claim("identity_provider", "idir")
+              .claim("client_roles", List.of("WASTE_PLUS_DISTRICT_DKA"))
               .build();
 
       final LifecycleEventRequestDto requestDto = new LifecycleEventRequestDto("APPROVE", null);
@@ -561,8 +561,8 @@ class LifecycleEventServiceTest {
       Jwt districtJwt =
           Jwt.withTokenValue("idir-token")
               .header("alg", "none")
-              .claim("custom:idp_name", "idir")
-              .claim("cognito:groups", List.of("WASTE_PLUS_DISTRICT_DKA"))
+              .claim("identity_provider", "idir")
+              .claim("client_roles", List.of("WASTE_PLUS_DISTRICT_DKA"))
               .build();
 
       final LifecycleEventRequestDto requestDto = new LifecycleEventRequestDto("APPROVE", null);
