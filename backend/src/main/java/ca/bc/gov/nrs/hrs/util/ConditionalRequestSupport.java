@@ -4,12 +4,31 @@ import ca.bc.gov.nrs.hrs.exception.ConditionalRequestException;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.AccessLevel;
 import lombok.NoArgsConstructor;
+import org.springframework.http.HttpHeaders;
+import org.springframework.http.ResponseEntity;
 
 /** Shared support for strong ETag and If-Match conditional request handling. */
 @NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ConditionalRequestSupport {
 
   private static final String IF_MATCH_HEADER = "If-Match";
+
+  /**
+   * Builds a {@code 200 OK} response with a strong {@code ETag} header when {@code revision} is
+   * non-null.
+   *
+   * @param body response body
+   * @param revision current resource revision, or {@code null}
+   * @param <T> response body type
+   * @return {@code 200 OK} {@link ResponseEntity}
+   */
+  public static <T> ResponseEntity<T> okWithEtag(T body, Long revision) {
+    var builder = ResponseEntity.ok();
+    if (revision != null) {
+      builder.header(HttpHeaders.ETAG, eTagOf(revision));
+    }
+    return builder.body(body);
+  }
 
   /**
    * Requires an exact strong ETag for the supplied current revision.

@@ -17,7 +17,6 @@ import ca.bc.gov.nrs.hrs.entity.block.BlockAttachmentEntity;
 import ca.bc.gov.nrs.hrs.entity.block.BlockEntity;
 import ca.bc.gov.nrs.hrs.entity.block.BlockRequirementEntity;
 import ca.bc.gov.nrs.hrs.entity.block.ReportingUnitEntity;
-import ca.bc.gov.nrs.hrs.entity.block.StatusEventEntity;
 import ca.bc.gov.nrs.hrs.exception.AttachmentConflictException;
 import ca.bc.gov.nrs.hrs.exception.AttachmentNotFoundException;
 import ca.bc.gov.nrs.hrs.exception.AttachmentSizeExceededException;
@@ -34,6 +33,7 @@ import ca.bc.gov.nrs.hrs.repository.block.BlockRepository;
 import ca.bc.gov.nrs.hrs.repository.block.BlockRequirementRepository;
 import ca.bc.gov.nrs.hrs.repository.block.ReportingUnitRepository;
 import ca.bc.gov.nrs.hrs.repository.block.StatusEventRepository;
+import ca.bc.gov.nrs.hrs.security.ActorRoleResolver;
 import ca.bc.gov.nrs.hrs.service.lifecycle.TransitionEvaluationResult;
 import ca.bc.gov.nrs.hrs.service.lifecycle.TransitionPolicyService;
 import ca.bc.gov.nrs.hrs.util.ConditionalRequestSupport;
@@ -80,6 +80,7 @@ public class AttachmentService {
   private final StatusEventRepository statusEventRepository;
   private final BlockRequirementRepository blockRequirementRepository;
   private final TransitionPolicyService transitionPolicyService;
+  private final BlockChildAccessSupport accessSupport;
 
   /**
    * Registers an attempt to upload an attachment and returns a short-lived presigned PUT URL.
@@ -482,8 +483,10 @@ public class AttachmentService {
             .findByIdAndReportingUnitIdAndDeletedFalseForUpdate(blockId, reportingUnitId)
             .orElseThrow(() -> new BlockNotFoundException(blockId, reportingUnitId));
 
-    String currentState = resolveBlockState(blockId, block.isDraft());
-    Role role = resolveActorRole(jwt, reportingUnit.getClientNumber());
+    String currentState =
+        TransitionPolicyService.resolveBlockState(
+            statusEventRepository, blockId, block.isDraft());
+    Role role = ActorRoleResolver.resolveRole(jwt, reportingUnit.getClientNumber());
     IdentityProvider provider = jwt != null ? JwtPrincipalUtil.getIdentityProvider(jwt) : null;
     TransitionEvaluationResult editDecision =
         transitionPolicyService.canEdit(currentState, role, provider);
@@ -507,12 +510,13 @@ public class AttachmentService {
     attachment.setDeleted(true);
     attachmentRepository.save(attachment);
 
+    accessSupport.bumpBlockRevision(block);
+
     log.info("Attachment soft-deleted: id={}, blockId={}", attachmentId, blockId);
   }
 
   /**
    * Clears any requirement answers referencing the given attachment within the same transaction.
-   * Hook completed when requirement-to-attachment linking (#1253) is active.
    */
   private void clearLinkedRequirements(Long blockId, Long attachmentId) {
     List<BlockRequirementEntity> linked =
@@ -523,36 +527,6 @@ public class AttachmentService {
     }
     linked.forEach(req -> req.setLinkedAttachmentId(null));
     blockRequirementRepository.saveAll(linked);
-  }
-
-  private String resolveBlockState(Long blockId, boolean isDraft) {
-    return statusEventRepository
-        .findFirstByBlockIdOrderByCreatedAtDescIdDesc(blockId)
-        .map(StatusEventEntity::getStatus)
-        .orElse(
-            isDraft
-                ? TransitionPolicyService.STATE_DRAFT
-                : TransitionPolicyService.STATE_SUBMITTED);
-  }
-
-  private Role resolveActorRole(Jwt jwt, String clientNumber) {
-    if (jwt == null) {
-      return Role.VIEWER;
-    }
-    if (JwtPrincipalUtil.hasConcreteRole(jwt, Role.ADMIN)) {
-      return Role.ADMIN;
-    }
-    if (JwtPrincipalUtil.hasConcreteRole(jwt, Role.AREA)) {
-      return Role.AREA;
-    }
-    if (JwtPrincipalUtil.hasConcreteRole(jwt, Role.DISTRICT)) {
-      return Role.DISTRICT;
-    }
-    if (clientNumber != null
-        && JwtPrincipalUtil.hasAbstractRole(jwt, Role.SUBMITTER, clientNumber)) {
-      return Role.SUBMITTER;
-    }
-    return Role.VIEWER;
   }
 
   private void throwEditNotAllowed(TransitionEvaluationResult decision, String currentState) {
@@ -569,6 +543,30 @@ public class AttachmentService {
     ex.getBody().setProperty("state", currentState);
     ex.getBody().setProperty("blockState", currentState);
     throw ex;
+  }
+
+  /**
+   * Validates that the given attachment exists, is not deleted, and belongs to the specified block.
+   *
+   * @param blockId the expected owning block identifier
+   * @param attachmentId the attachment identifier to validate
+   */
+  @Transactional(readOnly = true)
+  public void validateBelongsToBlock(Long blockId, Long attachmentId) {
+    if (attachmentId == null) {
+      return;
+    }
+    BlockAttachmentEntity attachment =
+        attachmentRepository
+            .findByIdAndDeletedFalse(attachmentId)
+            .orElseThrow(
+                () ->
+                    new ResponseStatusException(
+                        HttpStatus.NOT_FOUND, "linkedAttachmentId does not belong to this block"));
+    if (!blockId.equals(attachment.getBlockId())) {
+      throw new ResponseStatusException(
+          HttpStatus.NOT_FOUND, "linkedAttachmentId does not belong to this block");
+    }
   }
 
   /**

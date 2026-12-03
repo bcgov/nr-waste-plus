@@ -68,12 +68,7 @@ public class ValidationProblemDetailsExceptionHandler extends ResponseEntityExce
       HttpStatusCode status,
       WebRequest request) {
 
-    String detail =
-        ex.getBindingResult().getAllErrors().stream()
-            .map(DefaultMessageSourceResolvable::getDefaultMessage)
-            .filter(message -> message != null && !message.isBlank())
-            .distinct()
-            .collect(Collectors.joining("; "));
+    String detail = formatValidationDetail(ex);
 
     ProblemDetail problem = ProblemDetail.forStatus(HttpStatus.UNPROCESSABLE_CONTENT);
     problem.setTitle("Validation Failed");
@@ -89,6 +84,21 @@ public class ValidationProblemDetailsExceptionHandler extends ResponseEntityExce
 
     return handleExceptionInternal(
         ex, problem, responseHeaders, HttpStatus.UNPROCESSABLE_CONTENT, request);
+  }
+
+  /**
+   * Formats distinct non-blank validation error messages from {@code ex} into a single detail
+   * string.
+   *
+   * @param ex validation exception
+   * @return semicolon-joined validation messages, or empty string if none
+   */
+  public static String formatValidationDetail(MethodArgumentNotValidException ex) {
+    return ex.getBindingResult().getAllErrors().stream()
+        .map(DefaultMessageSourceResolvable::getDefaultMessage)
+        .filter(message -> message != null && !message.isBlank())
+        .distinct()
+        .collect(Collectors.joining("; "));
   }
 
   /**

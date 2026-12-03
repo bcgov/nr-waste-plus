@@ -25,7 +25,6 @@ import ca.bc.gov.nrs.hrs.entity.block.StatusEventEntity;
 import ca.bc.gov.nrs.hrs.extensions.AbstractTestContainerIntegrationTest;
 import ca.bc.gov.nrs.hrs.extensions.WiremockLogNotifier;
 import ca.bc.gov.nrs.hrs.extensions.WithMockJwt;
-import ca.bc.gov.nrs.hrs.extensions.WithMockJwt;
 import ca.bc.gov.nrs.hrs.repository.block.BlockCalculationSnapshotRepository;
 import ca.bc.gov.nrs.hrs.repository.block.BlockRepository;
 import ca.bc.gov.nrs.hrs.repository.block.ReportingUnitRepository;
@@ -53,7 +52,6 @@ import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.test.context.bean.override.mockito.MockitoSpyBean;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.request.MockMvcRequestBuilders;
-import org.springframework.transaction.support.TransactionTemplate;
 
 @AutoConfigureMockMvc(print = SYSTEM_OUT)
 @DisplayName("Integrated Test | Block Controller")
@@ -162,8 +160,6 @@ class BlockControllerIntegrationTest extends AbstractTestContainerIntegrationTes
   private BlockCalculationSnapshotRepository snapshotRepository;
   @Autowired
   private JdbcTemplate jdbcTemplate;
-  @Autowired
-  private TransactionTemplate transactionTemplate;
   @Autowired
   private CircuitBreakerRegistry circuitBreakerRegistry;
   @Autowired
@@ -1069,5 +1065,206 @@ class BlockControllerIntegrationTest extends AbstractTestContainerIntegrationTes
             MockMvcRequestBuilders.get(
                 "/api/reporting-units/" + foreignReportingUnitId + "/blocks/" + foreignBlockId))
         .andExpect(status().isNotFound());
+  }
+
+  @Test
+  @DisplayName("Denies foreign-client BCeID writes on endorsement, requirements, and comments with 404")
+  @WithMockJwt(idp = "bceidbusiness", cognitoGroups = {"WASTE_PLUS_SUBMITTER_00000000"})
+  void deniesForeignClientChildWritesWith404() throws Exception {
+    String endorsementBody =
+        """
+        {
+          "submitter": { "firstName": "Jane", "lastName": "Doe", "email": "jane@example.ca" },
+          "sponsors": []
+        }
+        """;
+    String requirementsBody =
+        """
+        {
+          "requirements": [
+            { "requirementCode": "RATIONALE_REQUIRED", "answeredYes": false }
+          ]
+        }
+        """;
+    String commentBody =
+        """
+        {
+          "context": "SUBMISSION",
+          "text": "Foreign write"
+        }
+        """;
+
+    mockMvc
+        .perform(
+            MockMvcRequestBuilders.put(
+                    "/api/reporting-units/{ruId}/{blockId}/endorsement",
+                    foreignReportingUnitId,
+                    foreignBlockId)
+                .with(csrf())
+                .header("If-Match", "\"0\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(endorsementBody))
+        .andExpect(status().isNotFound());
+
+    mockMvc
+        .perform(
+            MockMvcRequestBuilders.put(
+                    "/api/reporting-units/{ruId}/{blockId}/additional-requirements",
+                    foreignReportingUnitId,
+                    foreignBlockId)
+                .with(csrf())
+                .header("If-Match", "\"0\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requirementsBody))
+        .andExpect(status().isNotFound());
+
+    mockMvc
+        .perform(
+            post(
+                    "/api/reporting-units/{ruId}/{blockId}/comments",
+                    foreignReportingUnitId,
+                    foreignBlockId)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(commentBody))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  @DisplayName("Denies VIEWER writes on endorsement, requirements, and comments with 403")
+  @WithMockJwt(idp = "bceidbusiness", cognitoGroups = {"WASTE_PLUS_VIEWER_00000000"})
+  void deniesViewerChildWritesWith403() throws Exception {
+    String endorsementBody =
+        """
+        {
+          "submitter": { "firstName": "Jane", "lastName": "Doe", "email": "jane@example.ca" },
+          "sponsors": []
+        }
+        """;
+    String requirementsBody =
+        """
+        {
+          "requirements": [
+            { "requirementCode": "RATIONALE_REQUIRED", "answeredYes": false }
+          ]
+        }
+        """;
+    String commentBody =
+        """
+        {
+          "context": "SUBMISSION",
+          "text": "Viewer write"
+        }
+        """;
+
+    mockMvc
+        .perform(
+            MockMvcRequestBuilders.put(
+                    "/api/reporting-units/{ruId}/{blockId}/endorsement", reportingUnitId, blockId)
+                .with(csrf())
+                .header("If-Match", "\"0\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(endorsementBody))
+        .andExpect(status().isForbidden());
+
+    mockMvc
+        .perform(
+            MockMvcRequestBuilders.put(
+                    "/api/reporting-units/{ruId}/{blockId}/additional-requirements",
+                    reportingUnitId,
+                    blockId)
+                .with(csrf())
+                .header("If-Match", "\"0\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requirementsBody))
+        .andExpect(status().isForbidden());
+
+    mockMvc
+        .perform(
+            post("/api/reporting-units/{ruId}/{blockId}/comments", reportingUnitId, blockId)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(commentBody))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  @DisplayName("Allows authorized SUBMITTER writes on endorsement, requirements, and comments")
+  @WithMockJwt(idp = "bceidbusiness", cognitoGroups = {"WASTE_PLUS_SUBMITTER_00000000"})
+  void allowsSubmitterChildWrites() throws Exception {
+    String endorsementEtag =
+        mockMvc
+            .perform(
+                MockMvcRequestBuilders.get(
+                    "/api/reporting-units/{ruId}/{blockId}/endorsement",
+                    reportingUnitId,
+                    blockId))
+            .andExpect(status().isOk())
+            .andReturn()
+            .getResponse()
+            .getHeader("ETag");
+
+    String endorsementBody =
+        """
+        {
+          "submitter": { "firstName": "Jane", "lastName": "Doe", "email": "jane@example.ca" },
+          "sponsors": []
+        }
+        """;
+    String requirementsEtag =
+        mockMvc
+            .perform(
+                MockMvcRequestBuilders.put(
+                        "/api/reporting-units/{ruId}/{blockId}/endorsement",
+                        reportingUnitId,
+                        blockId)
+                    .with(csrf())
+                    .header("If-Match", endorsementEtag)
+                    .contentType(MediaType.APPLICATION_JSON)
+                    .content(endorsementBody))
+            .andExpect(status().isOk())
+            .andExpect(header().exists("ETag"))
+            .andReturn()
+            .getResponse()
+            .getHeader("ETag");
+
+    String requirementsBody =
+        """
+        {
+          "requirements": [
+            { "requirementCode": "RATIONALE_REQUIRED", "answeredYes": true }
+          ]
+        }
+        """;
+    mockMvc
+        .perform(
+            MockMvcRequestBuilders.put(
+                    "/api/reporting-units/{ruId}/{blockId}/additional-requirements",
+                    reportingUnitId,
+                    blockId)
+                .with(csrf())
+                .header("If-Match", requirementsEtag)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(requirementsBody))
+        .andExpect(status().isOk())
+        .andExpect(jsonPath("$.requirements[0].requirementCode").value("RATIONALE_REQUIRED"))
+        .andExpect(jsonPath("$.requirements[0].documentRequired").value(true));
+
+    String commentBody =
+        """
+        {
+          "context": "SUBMISSION",
+          "text": "Ready for review"
+        }
+        """;
+    mockMvc
+        .perform(
+            post("/api/reporting-units/{ruId}/{blockId}/comments", reportingUnitId, blockId)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content(commentBody))
+        .andExpect(status().isCreated())
+        .andExpect(jsonPath("$.context").value("SUBMISSION"))
+        .andExpect(jsonPath("$.text").value("Ready for review"));
   }
 }
