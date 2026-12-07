@@ -6,6 +6,7 @@ import static org.mockito.ArgumentMatchers.nullable;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.get;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.jsonPath;
@@ -15,9 +16,11 @@ import ca.bc.gov.nrs.hrs.configuration.FeatureFlagsConfiguration;
 import ca.bc.gov.nrs.hrs.dto.base.FeatureFlag;
 import ca.bc.gov.nrs.hrs.dto.block.BlockCalculationDto;
 import ca.bc.gov.nrs.hrs.dto.block.BlockListItemDto;
+import ca.bc.gov.nrs.hrs.dto.block.BlockPatchRequestDto;
 import ca.bc.gov.nrs.hrs.dto.block.BlockResponseDto;
 import ca.bc.gov.nrs.hrs.dto.block.BlockType;
 import ca.bc.gov.nrs.hrs.entity.block.BlockEntity;
+import ca.bc.gov.nrs.hrs.exception.ConditionalRequestException;
 import ca.bc.gov.nrs.hrs.exception.DuplicateBlockException;
 import ca.bc.gov.nrs.hrs.exception.ForbiddenException;
 import ca.bc.gov.nrs.hrs.exception.GlobalExceptionHandler;
@@ -430,5 +433,77 @@ class BlockControllerTest {
                 RU_ID,
                 BLOCK_ID))
         .andExpect(status().isNotFound());
+  }
+
+  @Test
+  @DisplayName("PATCH /blocks/{blockId} updates plcDate and returns 200 OK with bumped ETag")
+  void patchBlock_returnsOkWithUpdatedPlcDateAndEtag() throws Exception {
+    LocalDate updatedPlcDate = LocalDate.of(2026, 6, 15);
+    BlockResponseDto responseDto =
+        new BlockResponseDto(
+            BLOCK_ID,
+            RU_ID,
+            "DISTRICT_AVERAGE",
+            "DRAFT",
+            true,
+            updatedPlcDate,
+            2L,
+            2L,
+            false,
+            Instant.now(),
+            Instant.now());
+
+    when(blockService.patchBlock(
+            nullable(Jwt.class),
+            eq(RU_ID),
+            eq(BLOCK_ID),
+            eq("\"1\""),
+            eq(new BlockPatchRequestDto(updatedPlcDate))))
+        .thenReturn(responseDto);
+
+    mockMvc
+        .perform(
+            patch("/api/reporting-units/{reportingUnitId}/blocks/{blockId}", RU_ID, BLOCK_ID)
+                .header("If-Match", "\"1\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plcDate\":\"2026-06-15\"}"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("ETag", "\"2\""))
+        .andExpect(jsonPath("$.id").value(BLOCK_ID))
+        .andExpect(jsonPath("$.plcDate").value("2026-06-15"))
+        .andExpect(jsonPath("$.revision").value(2));
+
+    verify(resourceScopeGuard).verify(nullable(Jwt.class), eq(RU_ID), eq("PATCH"));
+  }
+
+  @Test
+  @DisplayName("PATCH /blocks/{blockId} returns 412 when If-Match header is missing")
+  void patchBlock_missingIfMatch_returnsPreconditionFailed() throws Exception {
+    when(blockService.patchBlock(
+            nullable(Jwt.class),
+            eq(RU_ID),
+            eq(BLOCK_ID),
+            isNull(),
+            eq(new BlockPatchRequestDto(LocalDate.of(2026, 6, 15)))))
+        .thenThrow(new ConditionalRequestException());
+
+    mockMvc
+        .perform(
+            patch("/api/reporting-units/{reportingUnitId}/blocks/{blockId}", RU_ID, BLOCK_ID)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plcDate\":\"2026-06-15\"}"))
+        .andExpect(status().isPreconditionFailed());
+  }
+
+  @Test
+  @DisplayName("PATCH /blocks/{blockId} returns 400 when plcDate JSON is malformed")
+  void patchBlock_malformedDate_returnsBadRequest() throws Exception {
+    mockMvc
+        .perform(
+            patch("/api/reporting-units/{reportingUnitId}/blocks/{blockId}", RU_ID, BLOCK_ID)
+                .header("If-Match", "\"1\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plcDate\":\"not-a-date\"}"))
+        .andExpect(status().isBadRequest());
   }
 }

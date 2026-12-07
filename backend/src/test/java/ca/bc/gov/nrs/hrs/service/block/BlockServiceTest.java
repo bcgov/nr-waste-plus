@@ -8,6 +8,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import ca.bc.gov.nrs.hrs.dto.block.BlockMarkDto;
+import ca.bc.gov.nrs.hrs.dto.block.BlockPatchRequestDto;
+import ca.bc.gov.nrs.hrs.dto.block.BlockResponseDto;
 import ca.bc.gov.nrs.hrs.dto.search.ReportingUnitSearchExpandedDto;
 import ca.bc.gov.nrs.hrs.dto.search.SearchExpandedSecondaryDto;
 import ca.bc.gov.nrs.hrs.dto.base.CodeDescriptionDto;
@@ -21,6 +23,7 @@ import ca.bc.gov.nrs.hrs.entity.block.BlockMarkEntity;
 import ca.bc.gov.nrs.hrs.entity.block.ReportingUnitEntity;
 import ca.bc.gov.nrs.hrs.entity.block.StatusEventEntity;
 import ca.bc.gov.nrs.hrs.exception.BlockNotFoundException;
+import ca.bc.gov.nrs.hrs.exception.ConditionalRequestException;
 import ca.bc.gov.nrs.hrs.exception.DuplicateBlockException;
 import ca.bc.gov.nrs.hrs.exception.ForbiddenException;
 import ca.bc.gov.nrs.hrs.exception.NotFoundGenericException;
@@ -83,6 +86,9 @@ class BlockServiceTest {
 
   @Mock
   private BlockAreaSegmentRepository blockAreaSegmentRepository;
+
+  @Mock
+  private BlockChildAccessSupport blockChildAccessSupport;
 
   @InjectMocks
   private BlockService blockService;
@@ -1160,6 +1166,180 @@ class BlockServiceTest {
         .isEqualByComparingTo("0");
     assertThat(result.districtAverageVolumesSummary().totals().totalCutControlVolumeM3())
         .isEqualByComparingTo("0");
+  }
+
+  @Test
+  @DisplayName("patchBlock updates plcDate, bumps revision, and returns updated BlockResponseDto")
+  void patchBlock_validPlcDate_updatesAndReturnsBumpedRevision() {
+    BlockEntity block = new BlockEntity();
+    block.setId(BLOCK_ID);
+    block.setReportingUnitId(RU_ID);
+    block.setBlockType("DISTRICT_AVERAGE");
+    block.setDraft(true);
+    block.setRevision(1L);
+
+    LocalDate newPlcDate = LocalDate.of(2026, Month.JUNE, 15);
+    BlockResponseDto mappedDto =
+        new BlockResponseDto(
+            BLOCK_ID,
+            RU_ID,
+            "DISTRICT_AVERAGE",
+            "DRAFT",
+            true,
+            newPlcDate,
+            1L,
+            1L,
+            false,
+            Instant.now(),
+            Instant.now());
+
+    when(blockChildAccessSupport.loadAuthorizedReportingUnit(bceidJwt, RU_ID))
+        .thenReturn(reportingUnit);
+    when(blockChildAccessSupport.loadBlockForUpdate(RU_ID, BLOCK_ID)).thenReturn(block);
+    when(blockChildAccessSupport.bumpBlockRevision(block)).thenReturn(2L);
+    when(blockMapper.toResponseDto(block)).thenReturn(mappedDto);
+    when(statusEventRepository.findFirstByBlockIdOrderByCreatedAtDescIdDesc(BLOCK_ID))
+        .thenReturn(Optional.empty());
+    when(blockMarkRepository.findByBlockIdAndMarkTypeAndDeletedFalseOrderBySequenceNo(
+            BLOCK_ID, "SECONDARY"))
+        .thenReturn(List.of());
+    when(blockMarkRepository.findByBlockIdAndMarkTypeAndDeletedFalseOrderBySequenceNo(
+            BLOCK_ID, "ROAD_PERMIT"))
+        .thenReturn(List.of());
+    when(blockMarkRepository.findByBlockIdAndMarkTypeAndDeletedFalseOrderBySequenceNo(
+            BLOCK_ID, "PRIMARY"))
+        .thenReturn(List.of());
+
+    BlockResponseDto result =
+        blockService.patchBlock(
+            bceidJwt, RU_ID, BLOCK_ID, "\"1\"", new BlockPatchRequestDto(newPlcDate));
+
+    assertThat(block.getPlcDate()).isEqualTo(newPlcDate);
+    assertThat(result.plcDate()).isEqualTo(newPlcDate);
+    assertThat(result.revision()).isEqualTo(2L);
+    assertThat(result.version()).isEqualTo(2L);
+    verify(blockChildAccessSupport).requireEditable(bceidJwt, reportingUnit, block);
+    verify(blockChildAccessSupport).bumpBlockRevision(block);
+  }
+
+  @Test
+  @DisplayName("patchBlock leaves plcDate unchanged when request plcDate is null")
+  void patchBlock_nullPlcDate_leavesPlcDateUnchanged() {
+    LocalDate existingPlcDate = LocalDate.of(2026, Month.MAY, 1);
+    BlockEntity block = new BlockEntity();
+    block.setId(BLOCK_ID);
+    block.setReportingUnitId(RU_ID);
+    block.setBlockType("DISTRICT_AVERAGE");
+    block.setDraft(true);
+    block.setPlcDate(existingPlcDate);
+    block.setRevision(3L);
+
+    BlockResponseDto mappedDto =
+        new BlockResponseDto(
+            BLOCK_ID,
+            RU_ID,
+            "DISTRICT_AVERAGE",
+            "DRAFT",
+            true,
+            existingPlcDate,
+            3L,
+            3L,
+            false,
+            Instant.now(),
+            Instant.now());
+
+    when(blockChildAccessSupport.loadAuthorizedReportingUnit(bceidJwt, RU_ID))
+        .thenReturn(reportingUnit);
+    when(blockChildAccessSupport.loadBlockForUpdate(RU_ID, BLOCK_ID)).thenReturn(block);
+    when(blockChildAccessSupport.bumpBlockRevision(block)).thenReturn(4L);
+    when(blockMapper.toResponseDto(block)).thenReturn(mappedDto);
+    when(statusEventRepository.findFirstByBlockIdOrderByCreatedAtDescIdDesc(BLOCK_ID))
+        .thenReturn(Optional.empty());
+    when(blockMarkRepository.findByBlockIdAndMarkTypeAndDeletedFalseOrderBySequenceNo(
+            BLOCK_ID, "SECONDARY"))
+        .thenReturn(List.of());
+    when(blockMarkRepository.findByBlockIdAndMarkTypeAndDeletedFalseOrderBySequenceNo(
+            BLOCK_ID, "ROAD_PERMIT"))
+        .thenReturn(List.of());
+    when(blockMarkRepository.findByBlockIdAndMarkTypeAndDeletedFalseOrderBySequenceNo(
+            BLOCK_ID, "PRIMARY"))
+        .thenReturn(List.of());
+
+    BlockResponseDto result =
+        blockService.patchBlock(bceidJwt, RU_ID, BLOCK_ID, "\"3\"", new BlockPatchRequestDto(null));
+
+    assertThat(block.getPlcDate()).isEqualTo(existingPlcDate);
+    assertThat(result.plcDate()).isEqualTo(existingPlcDate);
+    assertThat(result.revision()).isEqualTo(4L);
+  }
+
+  @Test
+  @DisplayName("patchBlock throws ConditionalRequestException when If-Match is missing or stale")
+  void patchBlock_missingOrStaleIfMatch_throwsConditionalRequestException() {
+    BlockEntity block = new BlockEntity();
+    block.setId(BLOCK_ID);
+    block.setReportingUnitId(RU_ID);
+    block.setRevision(2L);
+
+    when(blockChildAccessSupport.loadAuthorizedReportingUnit(bceidJwt, RU_ID))
+        .thenReturn(reportingUnit);
+    when(blockChildAccessSupport.loadBlockForUpdate(RU_ID, BLOCK_ID)).thenReturn(block);
+
+    assertThatThrownBy(
+            () ->
+                blockService.patchBlock(
+                    bceidJwt,
+                    RU_ID,
+                    BLOCK_ID,
+                    null,
+                    new BlockPatchRequestDto(LocalDate.of(2026, Month.JUNE, 15))))
+        .isInstanceOf(ConditionalRequestException.class);
+
+    assertThatThrownBy(
+            () ->
+                blockService.patchBlock(
+                    bceidJwt,
+                    RU_ID,
+                    BLOCK_ID,
+                    "\"1\"",
+                    new BlockPatchRequestDto(LocalDate.of(2026, Month.JUNE, 15))))
+        .isInstanceOf(ConditionalRequestException.class);
+
+    verify(blockChildAccessSupport, never()).bumpBlockRevision(any());
+  }
+
+  @Test
+  @DisplayName("patchBlock checks editability before If-Match precondition")
+  void patchBlock_nonEditableWithStaleIfMatch_throwsConflictBeforePrecondition() {
+    BlockEntity block = new BlockEntity();
+    block.setId(BLOCK_ID);
+    block.setReportingUnitId(RU_ID);
+    block.setRevision(2L);
+
+    when(blockChildAccessSupport.loadAuthorizedReportingUnit(bceidJwt, RU_ID))
+        .thenReturn(reportingUnit);
+    when(blockChildAccessSupport.loadBlockForUpdate(RU_ID, BLOCK_ID)).thenReturn(block);
+    org.mockito.Mockito.doThrow(
+            new ResponseStatusException(
+                org.springframework.http.HttpStatus.CONFLICT, "State is not editable"))
+        .when(blockChildAccessSupport)
+        .requireEditable(bceidJwt, reportingUnit, block);
+
+    assertThatThrownBy(
+            () ->
+                blockService.patchBlock(
+                    bceidJwt,
+                    RU_ID,
+                    BLOCK_ID,
+                    "\"999\"",
+                    new BlockPatchRequestDto(LocalDate.of(2026, Month.JUNE, 15))))
+        .isInstanceOf(ResponseStatusException.class)
+        .satisfies(
+            ex ->
+                assertThat(((ResponseStatusException) ex).getStatusCode())
+                    .isEqualTo(org.springframework.http.HttpStatus.CONFLICT));
+
+    verify(blockChildAccessSupport, never()).bumpBlockRevision(any());
   }
 
 }

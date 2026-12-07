@@ -285,6 +285,10 @@ ca:
               - Idempotency-Key
               - idempotency-key
               - IDEMPOTENCY-KEY
+              - If-Match
+              - if-match
+              - ETag
+              - etag
             methods:
               - OPTIONS
               - GET

@@ -38,7 +38,17 @@ public final class ConditionalRequestSupport {
    * @throws ConditionalRequestException when the header is absent or not an exact strong match
    */
   public static void requireMatch(HttpServletRequest request, long currentRevision) {
-    String ifMatch = request.getHeader(IF_MATCH_HEADER);
+    requireMatch(request.getHeader(IF_MATCH_HEADER), currentRevision);
+  }
+
+  /**
+   * Requires an exact strong ETag for the supplied current revision.
+   *
+   * @param ifMatch raw {@code If-Match} header value, or {@code null} if absent
+   * @param currentRevision current resource revision
+   * @throws ConditionalRequestException when the header is absent or not an exact strong match
+   */
+  public static void requireMatch(String ifMatch, long currentRevision) {
     String expected = eTagOf(currentRevision);
     if (!expected.equals(ifMatch)) {
       throw new ConditionalRequestException();

@@ -4,6 +4,7 @@ import ca.bc.gov.nrs.hrs.dto.base.IdentityProvider;
 import ca.bc.gov.nrs.hrs.dto.base.Role;
 import ca.bc.gov.nrs.hrs.dto.block.BlockListItemDto;
 import ca.bc.gov.nrs.hrs.dto.block.BlockMarkDto;
+import ca.bc.gov.nrs.hrs.dto.block.BlockPatchRequestDto;
 import ca.bc.gov.nrs.hrs.dto.block.BlockResponseDto;
 import ca.bc.gov.nrs.hrs.dto.block.BlockType;
 import ca.bc.gov.nrs.hrs.dto.block.DistrictAverageVolumeRowDto;
@@ -30,6 +31,7 @@ import ca.bc.gov.nrs.hrs.repository.block.BlockMarkRepository;
 import ca.bc.gov.nrs.hrs.repository.block.BlockRepository;
 import ca.bc.gov.nrs.hrs.repository.block.ReportingUnitRepository;
 import ca.bc.gov.nrs.hrs.repository.block.StatusEventRepository;
+import ca.bc.gov.nrs.hrs.util.ConditionalRequestSupport;
 import ca.bc.gov.nrs.hrs.util.JwtPrincipalUtil;
 import io.micrometer.observation.annotation.Observed;
 import io.micrometer.tracing.annotation.NewSpan;
@@ -72,6 +74,7 @@ public class BlockService {
   private final BlockMarkRepository blockMarkRepository;
   private final BlockMarkMapper blockMarkMapper;
   private final BlockAreaSegmentRepository blockAreaSegmentRepository;
+  private final BlockChildAccessSupport blockChildAccessSupport;
 
   private Clock clock = Clock.systemDefaultZone();
 
@@ -281,6 +284,51 @@ public class BlockService {
 
     enforceClientScope(jwt, reportingUnitId, clientNumber);
 
+    return buildPostgresBlockResponseDto(block);
+  }
+
+  /**
+   * Applies partial updates to a Postgres-backed submission block under pessimistic locking and
+   * optimistic concurrency control via {@code If-Match}.
+   *
+   * <p>Only {@code plcDate} is updated; when {@code plcDate} is {@code null}, the existing value
+   * is preserved. Editability and role permissions are checked before {@code If-Match}.
+   *
+   * @param jwt caller JWT principal
+   * @param reportingUnitId owning reporting unit identifier
+   * @param blockId target block identifier
+   * @param ifMatch raw {@code If-Match} header value
+   * @param request patch payload
+   * @return updated block details with bumped {@code revision} and {@code version}
+   */
+  @NewSpan
+  @Transactional
+  public BlockResponseDto patchBlock(
+      Jwt jwt,
+      Long reportingUnitId,
+      Long blockId,
+      String ifMatch,
+      BlockPatchRequestDto request) {
+    ReportingUnitEntity reportingUnit =
+        blockChildAccessSupport.loadAuthorizedReportingUnit(jwt, reportingUnitId);
+    BlockEntity block = blockChildAccessSupport.loadBlockForUpdate(reportingUnitId, blockId);
+    blockChildAccessSupport.requireEditable(jwt, reportingUnit, block);
+    ConditionalRequestSupport.requireMatch(ifMatch, block.getRevision());
+
+    if (request != null && request.plcDate() != null) {
+      block.setPlcDate(request.plcDate());
+    }
+
+    Long updatedRevision = blockChildAccessSupport.bumpBlockRevision(block);
+    BlockResponseDto dto = buildPostgresBlockResponseDto(block);
+    if (updatedRevision != null && !updatedRevision.equals(dto.revision())) {
+      dto = dto.withRevision(updatedRevision);
+    }
+    return dto;
+  }
+
+  private BlockResponseDto buildPostgresBlockResponseDto(BlockEntity block) {
+    Long blockId = block.getId();
     BlockResponseDto dto = blockMapper.toResponseDto(block);
     dto = dto.withState(resolveBlockState(blockId, block.isDraft()));
     dto =
