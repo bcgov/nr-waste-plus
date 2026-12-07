@@ -1,5 +1,6 @@
 package ca.bc.gov.nrs.hrs.dto.block;
 
+import jakarta.validation.constraints.PastOrPresent;
 import java.time.LocalDate;
 
 /**
@@ -8,6 +9,7 @@ import java.time.LocalDate;
  * <p>Only {@code plcDate} is in scope. When {@code plcDate} is {@code null} (either omitted or
  * explicitly {@code null}), the existing {@code plcDate} on the block is left unchanged.
  *
- * @param plcDate planned completion date for the block, or {@code null} to leave unchanged
+ * @param plcDate planned completion date for the block (past or present), or {@code null} to
+ *     leave unchanged
  */
-public record BlockPatchRequestDto(LocalDate plcDate) {}
+public record BlockPatchRequestDto(@PastOrPresent LocalDate plcDate) {}

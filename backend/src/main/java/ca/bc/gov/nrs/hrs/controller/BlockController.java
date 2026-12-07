@@ -16,6 +16,7 @@ import ca.bc.gov.nrs.hrs.service.block.BlockCalculationService;
 import ca.bc.gov.nrs.hrs.service.block.BlockService;
 import ca.bc.gov.nrs.hrs.util.ConditionalRequestSupport;
 import io.micrometer.observation.annotation.Observed;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.validation.Valid;
 import java.net.URI;
 import lombok.RequiredArgsConstructor;
@@ -105,23 +106,23 @@ public class BlockController {
    * @param jwt caller JWT principal
    * @param reportingUnitId owning reporting unit identifier
    * @param blockId target block identifier
-   * @param ifMatch required {@code If-Match} header carrying the current strong ETag
-   * @param request partial update payload ({@code plcDate} in scope)
-   * @return {@code 200 OK} with the updated block details and bumped {@code ETag} header
+   * @param request HTTP request (used to extract {@code If-Match} header)
+   * @param body partial update payload ({@code plcDate} in scope)
+   * @return {@code 200 OK} with the updated block details and ETag header (bumped if changed,
+   *     unchanged if no-op)
    */
   @PatchMapping("/{reportingUnitId}/blocks/{blockId}")
   public ResponseEntity<BlockResponseDto> patchBlock(
       @AuthenticationPrincipal Jwt jwt,
       @PathVariable Long reportingUnitId,
       @PathVariable Long blockId,
-      @RequestHeader(value = HttpHeaders.IF_MATCH, required = false) String ifMatch,
-      @Valid @RequestBody BlockPatchRequestDto request) {
+      HttpServletRequest request,
+      @Valid @RequestBody BlockPatchRequestDto body) {
     resourceScopeGuard.verify(jwt, reportingUnitId, "PATCH");
 
     log.info("Patching block {} of reporting unit {}", blockId, reportingUnitId);
 
-    BlockResponseDto updated =
-        blockService.patchBlock(jwt, reportingUnitId, blockId, ifMatch, request);
+    BlockResponseDto updated = blockService.patchBlock(jwt, reportingUnitId, blockId, request, body);
     return ConditionalRequestSupport.okWithEtag(updated, updated.revision());
   }
 

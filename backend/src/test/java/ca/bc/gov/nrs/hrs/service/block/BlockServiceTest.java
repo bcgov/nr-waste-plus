@@ -3,6 +3,7 @@ package ca.bc.gov.nrs.hrs.service.block;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -1187,11 +1188,14 @@ class BlockServiceTest {
             "DRAFT",
             true,
             newPlcDate,
-            1L,
-            1L,
+            2L,
+            2L,
             false,
             Instant.now(),
             Instant.now());
+
+    jakarta.servlet.http.HttpServletRequest mockRequest = mock(jakarta.servlet.http.HttpServletRequest.class);
+    when(mockRequest.getHeader("If-Match")).thenReturn("\"1\"");
 
     when(blockChildAccessSupport.loadAuthorizedReportingUnit(bceidJwt, RU_ID))
         .thenReturn(reportingUnit);
@@ -1212,7 +1216,7 @@ class BlockServiceTest {
 
     BlockResponseDto result =
         blockService.patchBlock(
-            bceidJwt, RU_ID, BLOCK_ID, "\"1\"", new BlockPatchRequestDto(newPlcDate));
+            bceidJwt, RU_ID, BLOCK_ID, mockRequest, new BlockPatchRequestDto(newPlcDate));
 
     assertThat(block.getPlcDate()).isEqualTo(newPlcDate);
     assertThat(result.plcDate()).isEqualTo(newPlcDate);
@@ -1223,8 +1227,8 @@ class BlockServiceTest {
   }
 
   @Test
-  @DisplayName("patchBlock leaves plcDate unchanged when request plcDate is null")
-  void patchBlock_nullPlcDate_leavesPlcDateUnchanged() {
+  @DisplayName("patchBlock leaves plcDate unchanged when request plcDate is null and does not bump revision")
+  void patchBlock_nullPlcDate_leavesPlcDateUnchangedAndDoesNotBumpRevision() {
     LocalDate existingPlcDate = LocalDate.of(2026, Month.MAY, 1);
     BlockEntity block = new BlockEntity();
     block.setId(BLOCK_ID);
@@ -1248,10 +1252,12 @@ class BlockServiceTest {
             Instant.now(),
             Instant.now());
 
+    jakarta.servlet.http.HttpServletRequest mockRequest = mock(jakarta.servlet.http.HttpServletRequest.class);
+    when(mockRequest.getHeader("If-Match")).thenReturn("\"3\"");
+
     when(blockChildAccessSupport.loadAuthorizedReportingUnit(bceidJwt, RU_ID))
         .thenReturn(reportingUnit);
     when(blockChildAccessSupport.loadBlockForUpdate(RU_ID, BLOCK_ID)).thenReturn(block);
-    when(blockChildAccessSupport.bumpBlockRevision(block)).thenReturn(4L);
     when(blockMapper.toResponseDto(block)).thenReturn(mappedDto);
     when(statusEventRepository.findFirstByBlockIdOrderByCreatedAtDescIdDesc(BLOCK_ID))
         .thenReturn(Optional.empty());
@@ -1266,11 +1272,13 @@ class BlockServiceTest {
         .thenReturn(List.of());
 
     BlockResponseDto result =
-        blockService.patchBlock(bceidJwt, RU_ID, BLOCK_ID, "\"3\"", new BlockPatchRequestDto(null));
+        blockService.patchBlock(bceidJwt, RU_ID, BLOCK_ID, mockRequest, new BlockPatchRequestDto(null));
 
     assertThat(block.getPlcDate()).isEqualTo(existingPlcDate);
     assertThat(result.plcDate()).isEqualTo(existingPlcDate);
-    assertThat(result.revision()).isEqualTo(4L);
+    assertThat(result.revision()).isEqualTo(3L);
+    assertThat(result.version()).isEqualTo(3L);
+    verify(blockChildAccessSupport, never()).bumpBlockRevision(block);
   }
 
   @Test
@@ -1280,6 +1288,12 @@ class BlockServiceTest {
     block.setId(BLOCK_ID);
     block.setReportingUnitId(RU_ID);
     block.setRevision(2L);
+
+    jakarta.servlet.http.HttpServletRequest mockRequestMissing = mock(jakarta.servlet.http.HttpServletRequest.class);
+    when(mockRequestMissing.getHeader("If-Match")).thenReturn(null);
+
+    jakarta.servlet.http.HttpServletRequest mockRequestStale = mock(jakarta.servlet.http.HttpServletRequest.class);
+    when(mockRequestStale.getHeader("If-Match")).thenReturn("\"1\"");
 
     when(blockChildAccessSupport.loadAuthorizedReportingUnit(bceidJwt, RU_ID))
         .thenReturn(reportingUnit);
@@ -1291,7 +1305,7 @@ class BlockServiceTest {
                     bceidJwt,
                     RU_ID,
                     BLOCK_ID,
-                    null,
+                    mockRequestMissing,
                     new BlockPatchRequestDto(LocalDate.of(2026, Month.JUNE, 15))))
         .isInstanceOf(ConditionalRequestException.class);
 
@@ -1301,7 +1315,7 @@ class BlockServiceTest {
                     bceidJwt,
                     RU_ID,
                     BLOCK_ID,
-                    "\"1\"",
+                    mockRequestStale,
                     new BlockPatchRequestDto(LocalDate.of(2026, Month.JUNE, 15))))
         .isInstanceOf(ConditionalRequestException.class);
 
@@ -1315,6 +1329,8 @@ class BlockServiceTest {
     block.setId(BLOCK_ID);
     block.setReportingUnitId(RU_ID);
     block.setRevision(2L);
+
+    jakarta.servlet.http.HttpServletRequest mockRequest = mock(jakarta.servlet.http.HttpServletRequest.class);
 
     when(blockChildAccessSupport.loadAuthorizedReportingUnit(bceidJwt, RU_ID))
         .thenReturn(reportingUnit);
@@ -1331,7 +1347,7 @@ class BlockServiceTest {
                     bceidJwt,
                     RU_ID,
                     BLOCK_ID,
-                    "\"999\"",
+                    mockRequest,
                     new BlockPatchRequestDto(LocalDate.of(2026, Month.JUNE, 15))))
         .isInstanceOf(ResponseStatusException.class)
         .satisfies(

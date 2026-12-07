@@ -35,6 +35,7 @@ import ca.bc.gov.nrs.hrs.util.ConditionalRequestSupport;
 import ca.bc.gov.nrs.hrs.util.JwtPrincipalUtil;
 import io.micrometer.observation.annotation.Observed;
 import io.micrometer.tracing.annotation.NewSpan;
+import jakarta.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.Clock;
@@ -292,14 +293,16 @@ public class BlockService {
    * optimistic concurrency control via {@code If-Match}.
    *
    * <p>Only {@code plcDate} is updated; when {@code plcDate} is {@code null}, the existing value
-   * is preserved. Editability and role permissions are checked before {@code If-Match}.
+   * is preserved. Editability and role permissions are checked before {@code If-Match}. The
+   * revision is bumped only when the value actually changes.
    *
    * @param jwt caller JWT principal
    * @param reportingUnitId owning reporting unit identifier
    * @param blockId target block identifier
-   * @param ifMatch raw {@code If-Match} header value
-   * @param request patch payload
-   * @return updated block details with bumped {@code revision} and {@code version}
+   * @param request HTTP request (used to extract {@code If-Match} header)
+   * @param patchRequest patch payload
+   * @return updated block details with bumped {@code revision} and {@code version} (if changed),
+   *     or unchanged details with original ETag (if no change)
    */
   @NewSpan
   @Transactional
@@ -307,24 +310,28 @@ public class BlockService {
       Jwt jwt,
       Long reportingUnitId,
       Long blockId,
-      String ifMatch,
-      BlockPatchRequestDto request) {
+      HttpServletRequest request,
+      BlockPatchRequestDto patchRequest) {
     ReportingUnitEntity reportingUnit =
         blockChildAccessSupport.loadAuthorizedReportingUnit(jwt, reportingUnitId);
     BlockEntity block = blockChildAccessSupport.loadBlockForUpdate(reportingUnitId, blockId);
     blockChildAccessSupport.requireEditable(jwt, reportingUnit, block);
-    ConditionalRequestSupport.requireMatch(ifMatch, block.getRevision());
+    ConditionalRequestSupport.requireMatch(request, block.getRevision());
 
-    if (request != null && request.plcDate() != null) {
-      block.setPlcDate(request.plcDate());
+    boolean changed = false;
+    if (patchRequest != null && patchRequest.plcDate() != null) {
+      LocalDate existing = block.getPlcDate();
+      if (!patchRequest.plcDate().equals(existing)) {
+        block.setPlcDate(patchRequest.plcDate());
+        changed = true;
+      }
     }
 
-    Long updatedRevision = blockChildAccessSupport.bumpBlockRevision(block);
-    BlockResponseDto dto = buildPostgresBlockResponseDto(block);
-    if (updatedRevision != null && !updatedRevision.equals(dto.revision())) {
-      dto = dto.withRevision(updatedRevision);
+    if (changed) {
+      blockChildAccessSupport.bumpBlockRevision(block);
     }
-    return dto;
+
+    return buildPostgresBlockResponseDto(block);
   }
 
   private BlockResponseDto buildPostgresBlockResponseDto(BlockEntity block) {

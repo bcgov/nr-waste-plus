@@ -1,5 +1,6 @@
 package ca.bc.gov.nrs.hrs.controller;
 
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.ArgumentMatchers.nullable;
@@ -457,7 +458,7 @@ class BlockControllerTest {
             nullable(Jwt.class),
             eq(RU_ID),
             eq(BLOCK_ID),
-            eq("\"1\""),
+            any(),
             eq(new BlockPatchRequestDto(updatedPlcDate))))
         .thenReturn(responseDto);
 
@@ -483,7 +484,7 @@ class BlockControllerTest {
             nullable(Jwt.class),
             eq(RU_ID),
             eq(BLOCK_ID),
-            isNull(),
+            any(),
             eq(new BlockPatchRequestDto(LocalDate.of(2026, 6, 15)))))
         .thenThrow(new ConditionalRequestException());
 

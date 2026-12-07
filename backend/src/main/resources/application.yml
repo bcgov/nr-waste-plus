@@ -274,6 +274,7 @@ ca:
               - Cache-Control,
               - Content-Range,
               - Range
+              - If-Match
               - Location
               - location
               - X-B3-TraceId
@@ -285,10 +286,7 @@ ca:
               - Idempotency-Key
               - idempotency-key
               - IDEMPOTENCY-KEY
-              - If-Match
-              - if-match
               - ETag
-              - etag
             methods:
               - OPTIONS
               - GET
