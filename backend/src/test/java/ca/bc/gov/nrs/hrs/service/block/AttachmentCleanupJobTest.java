@@ -8,8 +8,10 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 
 import ca.bc.gov.nrs.hrs.configuration.AttachmentCleanupProperties;
+import ca.bc.gov.nrs.hrs.service.block.AttachmentPurgeService.PurgeBatchResult;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.List;
 import org.junit.jupiter.api.DisplayName;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.extension.ExtendWith;
@@ -85,5 +87,19 @@ class AttachmentCleanupJobTest {
     assertThat(cutoffCaptor.getValue())
         .isAfterOrEqualTo(before.minusSeconds(1))
         .isBeforeOrEqualTo(after.plusSeconds(1));
+  }
+
+  @Test
+  @DisplayName(
+      "cleanSoftDeletedAttachments skips failed IDs and continues while fetchedCount == 100")
+  void cleanSoftDeletedAttachments_skipsFailedIdsAndContinuesAcrossFullBatches() {
+    given(purgeService.purgeSoftDeletedBatch(eq(100), any()))
+        .willReturn(new PurgeBatchResult(99, 100, List.of(55L)))
+        .willReturn(new PurgeBatchResult(7, 7, List.of()));
+
+    int purged = cleanupJob.cleanSoftDeletedAttachments();
+
+    assertThat(purged).isEqualTo(106);
+    verify(purgeService, times(2)).purgeSoftDeletedBatch(eq(100), any());
   }
 }

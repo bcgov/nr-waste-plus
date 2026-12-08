@@ -4,6 +4,7 @@ import ca.bc.gov.nrs.hrs.entity.block.BlockAttachmentEntity;
 import jakarta.persistence.LockModeType;
 import jakarta.persistence.QueryHint;
 import java.time.Instant;
+import java.util.Collection;
 import java.util.List;
 import java.util.Optional;
 import org.springframework.data.domain.Pageable;
@@ -61,6 +62,14 @@ public interface BlockAttachmentRepository extends JpaRepository<BlockAttachment
       Long blockId, String status, String scanStatus);
 
   /**
+   * Counts the total number of active non-deleted attachments for a block.
+   *
+   * @param blockId the block identifier
+   * @return count of non-deleted attachments
+   */
+  long countByBlockIdAndDeletedFalse(Long blockId);
+
+  /**
    * Finds all active attachments for a block matching the specified upload status and scan status.
    *
    * @param blockId the block identifier
@@ -70,4 +79,39 @@ public interface BlockAttachmentRepository extends JpaRepository<BlockAttachment
    */
   List<BlockAttachmentEntity> findByBlockIdAndStatusAndScanStatusAndDeletedFalse(
       Long blockId, String status, String scanStatus);
+
+  /**
+   * Finds all non-deleted attachments for a block excluding a given upload status (such as {@code
+   * UPLOADING}), ordered by creation timestamp ascending.
+   *
+   * @param blockId the block identifier
+   * @param excludedStatus the upload status to exclude
+   * @return ordered list of matching attachments
+   */
+  List<BlockAttachmentEntity> findByBlockIdAndStatusNotAndDeletedFalseOrderByCreatedAtAsc(
+      Long blockId, String excludedStatus);
+
+  /**
+   * Finds soft-deleted attachments using a lock-skip strategy to prevent multi-pod race
+   * conditions during asynchronous object-storage cleanup.
+   *
+   * @param pageable pagination limit and sorting
+   * @return list of soft-deleted attachment entities
+   */
+  @QueryHints(value = {@QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2")})
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  List<BlockAttachmentEntity> findByDeletedTrueOrderByUpdatedAtAsc(Pageable pageable);
+
+  /**
+   * Finds soft-deleted attachments excluding IDs that already failed in the current cleanup run,
+   * using a lock-skip strategy to prevent multi-pod race conditions.
+   *
+   * @param excludedIds attachment IDs to skip for the remainder of the current run
+   * @param pageable pagination limit and sorting
+   * @return list of soft-deleted attachment entities
+   */
+  @QueryHints(value = {@QueryHint(name = "jakarta.persistence.lock.timeout", value = "-2")})
+  @Lock(LockModeType.PESSIMISTIC_WRITE)
+  List<BlockAttachmentEntity> findByDeletedTrueAndIdNotInOrderByUpdatedAtAsc(
+      Collection<Long> excludedIds, Pageable pageable);
 }

@@ -51,9 +51,17 @@ jobs:
           tag_fallback: latest
           triggers: ('${{ matrix.package }}/')
 
+  tools:
+    name: Tools (${{ github.event.number }})
+    permissions:
+      contents: read
+      packages: write
+    secrets: inherit
+    uses: ./.github/workflows/.tools-deploy.yml
+
   deploy:
     name: Deploy (${{ github.event.number }})
-    needs: [builds, vars]
+    needs: [builds, tools, vars]
     secrets: inherit
     uses: ./.github/workflows/.deploy.yml
     with:
@@ -114,11 +122,11 @@ jobs:
   # ==========================================================================
   results:
     name: PR Results
-    needs: [builds, deploy, tests]
+    needs: [builds, tools, deploy, tests]
     if: always()
     runs-on: ubuntu-26.04
     timeout-minutes: 1
     steps:
-      - uses: bcgov/actions/workflow-results@d209bb08aabe15e5e69aca53b24d338a7b2843d5 # v0.12.0
+      - uses: bcgov/actions/workflow-results@92b2d30258fc67af14cdaa1b6ffddbf6dce86118 # v0.17.0
         with:
           needs: ${{ toJson(needs) }}
