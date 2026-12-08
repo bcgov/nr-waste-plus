@@ -30,8 +30,13 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     }
     initialSyncDone.current = true;
     setTheme(userPreference.theme);
-    document.documentElement.dataset.carbonTheme = userPreference.theme;
   }, [userPreference]);
+
+  useEffect(() => {
+    if (theme) {
+      document.documentElement.dataset.carbonTheme = theme;
+    }
+  }, [theme]);
 
   const contextValue = useMemo(() => {
     const toggleTheme = () => {
