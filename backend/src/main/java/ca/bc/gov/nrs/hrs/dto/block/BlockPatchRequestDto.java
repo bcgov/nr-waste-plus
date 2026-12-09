@@ -9,7 +9,7 @@ import java.time.LocalDate;
  * <p>Only {@code plcDate} is in scope. When {@code plcDate} is {@code null} (either omitted or
  * explicitly {@code null}), the existing {@code plcDate} on the block is left unchanged.
  *
- * @param plcDate planned completion date for the block (past or present), or {@code null} to
- *     leave unchanged
+ * @param plcDate primary logging completion (PLC) date for the block (must not be in the future),
+ *     or {@code null} to leave unchanged
  */
 public record BlockPatchRequestDto(@PastOrPresent LocalDate plcDate) {}

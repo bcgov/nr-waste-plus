@@ -1297,6 +1297,20 @@ class BlockControllerIntegrationTest extends AbstractTestContainerIntegrationTes
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"plcDate\":\"2026-07-01\"}"))
         .andExpect(status().isPreconditionFailed());
+
+    // Third PATCH with the bumped ETag must succeed and bump ETag again
+    String bumpedEtag = "\"" + (before.getRevision() + 1) + "\"";
+    mockMvc
+        .perform(
+            patch("/api/reporting-units/{ruId}/blocks/{blockId}", reportingUnitId, blockId)
+                .with(csrf())
+                .header("If-Match", bumpedEtag)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plcDate\":\"2026-07-15\"}"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("ETag", "\"" + (before.getRevision() + 2) + "\""))
+        .andExpect(jsonPath("$.plcDate").value("2026-07-15"))
+        .andExpect(jsonPath("$.revision").value(before.getRevision() + 2));
   }
 
   @Test
@@ -1425,5 +1439,79 @@ class BlockControllerIntegrationTest extends AbstractTestContainerIntegrationTes
                 .contentType(MediaType.APPLICATION_JSON)
                 .content("{\"plcDate\":\"2026-06-15\"}"))
         .andExpect(status().isNotFound());
+  }
+
+  @Test
+  @DisplayName("PATCH /blocks/{blockId} returns 422 when plcDate is in the future")
+  @WithMockJwt(idp = "bceidbusiness", cognitoGroups = {"WASTE_PLUS_SUBMITTER_00000000"})
+  void patchBlock_futurePlcDate_returnsUnprocessableContent() throws Exception {
+    BlockEntity before = blockRepository.findById(blockId).orElseThrow();
+    String etag = "\"" + before.getRevision() + "\"";
+    String futureDate = LocalDate.now().plusDays(1).toString();
+
+    mockMvc
+        .perform(
+            patch("/api/reporting-units/{ruId}/blocks/{blockId}", reportingUnitId, blockId)
+                .with(csrf())
+                .header("If-Match", etag)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plcDate\":\"" + futureDate + "\"}"))
+        .andExpect(status().isUnprocessableContent());
+  }
+
+  @Test
+  @DisplayName("PATCH /blocks/{blockId} returns 404 for BCeID caller from another client")
+  @WithMockJwt(idp = "bceidbusiness", cognitoGroups = {"WASTE_PLUS_SUBMITTER_99999999"})
+  void patchBlock_otherClientBceid_returnsNotFound() throws Exception {
+    mockMvc
+        .perform(
+            patch("/api/reporting-units/{ruId}/blocks/{blockId}", reportingUnitId, blockId)
+                .with(csrf())
+                .header("If-Match", "\"0\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plcDate\":\"2026-06-15\"}"))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  @DisplayName("CORS preflight and PATCH allow If-Match and expose ETag from application.yml")
+  @WithMockJwt(idp = "bceidbusiness", cognitoGroups = {"WASTE_PLUS_SUBMITTER_00000000"})
+  void patchBlock_corsPreflight_allowsIfMatchAndExposesEtag() throws Exception {
+    mockMvc
+        .perform(
+            MockMvcRequestBuilders.options(
+                    "/api/reporting-units/{ruId}/blocks/{blockId}", reportingUnitId, blockId)
+                .header("Origin", "http://localhost:3000")
+                .header("Access-Control-Request-Method", "PATCH")
+                .header("Access-Control-Request-Headers", "If-Match, Content-Type"))
+        .andExpect(status().isOk())
+        .andExpect(
+            header()
+                .string(
+                    "Access-Control-Allow-Methods",
+                    org.hamcrest.Matchers.containsString("PATCH")))
+        .andExpect(
+            header()
+                .string(
+                    "Access-Control-Allow-Headers",
+                    org.hamcrest.Matchers.containsString("If-Match")));
+
+    BlockEntity before = blockRepository.findById(blockId).orElseThrow();
+    String etag = "\"" + before.getRevision() + "\"";
+
+    mockMvc
+        .perform(
+            patch("/api/reporting-units/{ruId}/blocks/{blockId}", reportingUnitId, blockId)
+                .with(csrf())
+                .header("Origin", "http://localhost:3000")
+                .header("If-Match", etag)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plcDate\":\"2026-06-15\"}"))
+        .andExpect(status().isOk())
+        .andExpect(
+            header()
+                .string(
+                    "Access-Control-Expose-Headers",
+                    org.hamcrest.Matchers.containsString("ETag")));
   }
 }

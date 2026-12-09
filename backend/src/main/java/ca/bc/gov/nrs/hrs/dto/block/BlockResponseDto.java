@@ -64,26 +64,6 @@ public record BlockResponseDto(
         districtAverageVolumesSummary);
   }
 
-  /** Returns a copy of this DTO with an updated optimistic revision and version. */
-  public BlockResponseDto withRevision(Long newRevision) {
-    return new BlockResponseDto(
-        id,
-        reportingUnitId,
-        blockType,
-        state,
-        draft,
-        plcDate,
-        newRevision,
-        newRevision,
-        isLegacy,
-        createdAt,
-        updatedAt,
-        secondaryTimberMarks,
-        roadPermitTimberMarks,
-        wasteAssessmentAreaSummary,
-        districtAverageVolumesSummary);
-  }
-
   /** Canonical constructor ensuring mark lists are never null. */
   public BlockResponseDto {
     secondaryTimberMarks =

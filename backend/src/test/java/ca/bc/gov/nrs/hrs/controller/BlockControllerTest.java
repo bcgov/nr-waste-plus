@@ -507,4 +507,18 @@ class BlockControllerTest {
                 .content("{\"plcDate\":\"not-a-date\"}"))
         .andExpect(status().isBadRequest());
   }
+
+  @Test
+  @DisplayName("PATCH /blocks/{blockId} returns 422 when plcDate is in the future")
+  void patchBlock_futurePlcDate_returnsUnprocessableContent() throws Exception {
+    String futureDate = LocalDate.now().plusDays(1).toString();
+
+    mockMvc
+        .perform(
+            patch("/api/reporting-units/{reportingUnitId}/blocks/{blockId}", RU_ID, BLOCK_ID)
+                .header("If-Match", "\"1\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plcDate\":\"" + futureDate + "\"}"))
+        .andExpect(status().isUnprocessableContent());
+  }
 }
