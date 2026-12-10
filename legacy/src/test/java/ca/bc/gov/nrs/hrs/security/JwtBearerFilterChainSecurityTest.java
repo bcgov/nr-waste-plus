@@ -194,9 +194,9 @@ class JwtBearerFilterChainSecurityTest {
         .subject("synthetic-subject")
         .issuedAt(expiresAt.isBefore(Instant.now()) ? expiresAt.minusSeconds(120) : Instant.now())
         .expiresAt(expiresAt)
-        .claim("cognito:groups", List.of("WASTE_PLUS_VIEWER"));
+        .claim("client_roles", List.of("WASTE_PLUS_VIEWER"));
     if (clientId != null) {
-      claims.claim("client_id", clientId);
+      claims.claim("azp", clientId);
     }
     if (audience != null) {
       claims.audience(List.of(audience));

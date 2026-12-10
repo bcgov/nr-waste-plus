@@ -46,9 +46,6 @@ parameters:
     description: Random expression to make sure deployments update
     from: "[a-zA-Z0-9]{32}"
     generate: expression
-  - name: COGNITO_REGION
-    description: Cognito region to be used
-    value: 'ca-central-1'
 objects:
   - kind: PersistentVolumeClaim
     apiVersion: v1
@@ -176,18 +173,16 @@ objects:
                   value: /cert/jssecacerts
                 - name: TZ
                   value: America/Vancouver
-                - name: COGNITO_USER_POOL
+                - name: KEYCLOAK_CLIENT_ID
                   valueFrom:
                     secretKeyRef:
                       name: ${NAME}-${ZONE}
-                      key: cognito-user-pool
-                - name: COGNITO_CLIENT_ID
+                      key: keycloak-client-id
+                - name: KEYCLOAK_ISSUER_URI
                   valueFrom:
                     secretKeyRef:
                       name: ${NAME}-${ZONE}
-                      key: cognito-client-id
-                - name: COGNITO_REGION
-                  value: ${COGNITO_REGION}
+                      key: keycloak-issuer-uri
                 - name: RANDOM_EXPRESSION
                   value: ${RANDOM_EXPRESSION}
               ports:
