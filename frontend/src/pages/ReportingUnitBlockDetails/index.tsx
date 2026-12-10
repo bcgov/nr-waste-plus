@@ -111,8 +111,23 @@ const ReportingUnitBlockDetailsPage: FC = () => {
     heading.focus();
   }, [data, blockData, isLoading]);
 
+  // Keep a single notification subscriber mounted across every branch. The RU
+  // query can fail while the block query is still loading; if the notification
+  // unmounts in that window, its event is dispatched before any subscriber
+  // exists and the alert never appears once the page finishes loading.
+  const notification = (
+    <Column lg={16} md={8} sm={4} className="notification-column">
+      <PageNotification eventTarget={EVENT_TARGET} />
+    </Column>
+  );
+
   if (isLoading) {
-    return showSkeleton ? <BlockDetailsSkeleton /> : null;
+    return (
+      <>
+        {showSkeleton ? <BlockDetailsSkeleton /> : null}
+        {notification}
+      </>
+    );
   }
 
   if (isBlockMissing) {
@@ -124,9 +139,7 @@ const ReportingUnitBlockDetailsPage: FC = () => {
             subtitle="Required data is missing or an error occurred while loading."
           />
         </Column>
-        <Column lg={16} md={8} sm={4} className="notification-column">
-          <PageNotification eventTarget={EVENT_TARGET} />
-        </Column>
+        {notification}
         <Column
           lg={16}
           md={8}
@@ -195,9 +208,7 @@ const ReportingUnitBlockDetailsPage: FC = () => {
           </TagWrapper>
         </TagWrapper>
       </Column>
-      <Column lg={16} md={8} sm={4} className="notification-column">
-        <PageNotification eventTarget={EVENT_TARGET} />
-      </Column>
+      {notification}
       <Column lg={16} md={8} sm={4} className="rublock-column__progress">
         {/* `isLoading` is always false past the early return above, so the
             progress section keys off the active fetch/refetch state instead. */}

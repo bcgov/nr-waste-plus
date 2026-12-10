@@ -5,6 +5,7 @@ import ca.bc.gov.nrs.hrs.dto.base.FeatureFlag;
 import ca.bc.gov.nrs.hrs.dto.block.BlockCalculationDto;
 import ca.bc.gov.nrs.hrs.dto.block.BlockCreateRequestDto;
 import ca.bc.gov.nrs.hrs.dto.block.BlockListItemDto;
+import ca.bc.gov.nrs.hrs.dto.block.BlockPatchRequestDto;
 import ca.bc.gov.nrs.hrs.dto.block.BlockResponseDto;
 import ca.bc.gov.nrs.hrs.entity.block.BlockEntity;
 import ca.bc.gov.nrs.hrs.exception.NotFoundGenericException;
@@ -15,6 +16,8 @@ import ca.bc.gov.nrs.hrs.service.block.BlockCalculationService;
 import ca.bc.gov.nrs.hrs.service.block.BlockService;
 import ca.bc.gov.nrs.hrs.util.ConditionalRequestSupport;
 import io.micrometer.observation.annotation.Observed;
+import jakarta.servlet.http.HttpServletRequest;
+import jakarta.validation.Valid;
 import java.net.URI;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
@@ -25,9 +28,11 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.security.oauth2.jwt.Jwt;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.PatchMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 import org.springframework.web.server.ResponseStatusException;
@@ -93,6 +98,32 @@ public class BlockController {
     }
 
     return responseBuilder.body(blockMapper.toResponseDto(created));
+  }
+
+  /**
+   * Partially updates a Postgres-backed submission block's details.
+   *
+   * @param jwt caller JWT principal
+   * @param reportingUnitId owning reporting unit identifier
+   * @param blockId target block identifier
+   * @param request HTTP request (used to extract {@code If-Match} header)
+   * @param body partial update payload ({@code plcDate} in scope)
+   * @return {@code 200 OK} with the updated block details and ETag header (bumped if changed,
+   *     unchanged if no-op)
+   */
+  @PatchMapping("/{reportingUnitId}/blocks/{blockId}")
+  public ResponseEntity<BlockResponseDto> patchBlock(
+      @AuthenticationPrincipal Jwt jwt,
+      @PathVariable Long reportingUnitId,
+      @PathVariable Long blockId,
+      HttpServletRequest request,
+      @Valid @RequestBody BlockPatchRequestDto body) {
+    resourceScopeGuard.verify(jwt, reportingUnitId, "PATCH");
+
+    log.info("Patching block {} of reporting unit {}", blockId, reportingUnitId);
+
+    BlockResponseDto updated = blockService.patchBlock(jwt, reportingUnitId, blockId, request, body);
+    return ConditionalRequestSupport.okWithEtag(updated, updated.revision());
   }
 
   /**

@@ -696,8 +696,8 @@ a.#{variables.$bcgov-prefix}--header__name {
 
 .#{variables.$bcgov-prefix}--header ~ .#{variables.$bcgov-prefix}--content,
 div:has(.#{variables.$bcgov-prefix}--header) ~ .#{variables.$bcgov-prefix}--content {
-  margin-block-start: $layout-05;
-  min-height: calc(100vh - #{$layout-05});
+  margin-block-start: $spacing-09;
+  min-height: calc(100vh - #{$spacing-09});
   overflow-y: auto;
 }
 

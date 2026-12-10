@@ -1,5 +1,5 @@
 import { Theme } from '@carbon/react';
-import { useState, useEffect, useRef, type ReactNode, useMemo } from 'react';
+import { useState, useEffect, useLayoutEffect, useRef, type ReactNode, useMemo } from 'react';
 
 import { useAnnouncer } from '@/context/announcer/useAnnouncer';
 import { usePreference } from '@/context/preference/usePreference';
@@ -30,8 +30,13 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     }
     initialSyncDone.current = true;
     setTheme(userPreference.theme);
-    document.documentElement.dataset.carbonTheme = userPreference.theme;
   }, [userPreference]);
+
+  useLayoutEffect(() => {
+    if (theme) {
+      document.documentElement.dataset.carbonTheme = theme;
+    }
+  }, [theme]);
 
   const contextValue = useMemo(() => {
     const toggleTheme = () => {
