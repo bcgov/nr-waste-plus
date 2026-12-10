@@ -42,4 +42,18 @@ describe('user activity tracking', () => {
     expect(isUserActive()).toBe(false);
     stop();
   });
+
+  it('stays idle when a tab is shown again without any input', () => {
+    const stop = startActivityTracking();
+    const hidden = vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+    document.dispatchEvent(new Event('visibilitychange'));
+
+    hidden.mockReturnValue(false);
+    document.dispatchEvent(new Event('visibilitychange'));
+    expect(isUserActive()).toBe(false);
+
+    document.dispatchEvent(new Event('pointerdown'));
+    expect(isUserActive()).toBe(true);
+    stop();
+  });
 });

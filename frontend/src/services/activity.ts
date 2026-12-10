@@ -42,7 +42,10 @@ export const startActivityTracking = (): (() => void) => {
       lastActivityAt = Date.now();
     };
     const onVisibilityChange = (): void => {
-      lastActivityAt = document.hidden ? 0 : Date.now();
+      // Hidden goes idle immediately; becoming visible again must NOT stamp a
+      // fresh timestamp, or a hide/show cycle would revive an expired idle
+      // session without any real input (background timers can be throttled).
+      if (document.hidden) lastActivityAt = 0;
     };
 
     document.addEventListener('pointerdown', onActivity, { passive: true });
