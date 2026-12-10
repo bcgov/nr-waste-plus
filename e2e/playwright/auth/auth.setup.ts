@@ -36,9 +36,10 @@ const MFA_STUCK_MESSAGE =
   "Entra MFA stage not recognised within 30 s: no verification-code field, alternate-method control, rejection or app redirect appeared.";
 
 // Worst-case documented waits are ~30 s landing, 30 s OTC race, 30 s code
-// entry, 120 s post-MFA prompts (Entra may park the flow on a /reprocess
-// interstitial) and 60 s app redirect; 240 s cannot cover them.
-const IDIR_SETUP_TIMEOUT_MS = 300_000;
+// entry, 180 s post-MFA prompts (Entra has parked the flow on a /reprocess
+// interstitial past the earlier 120 s window on CI, recovering only on retry)
+// and 60 s app redirect; 300 s cannot cover them.
+const IDIR_SETUP_TIMEOUT_MS = 360_000;
 
 /** Records a reached IdP/app stage in the report without touching secret values. */
 const reached = async (stage: string, action: () => Promise<void>): Promise<void> => {
@@ -131,7 +132,9 @@ const finishPostMfaPrompts = async (page: Page, user: string): Promise<void> => 
   const accountTile = page.getByText(new RegExp(`^${escaped}`, "i")).first();
   const staySignedIn = page.locator('input#idBtn_Back, input[value="No"]').first();
 
-  const deadline = Date.now() + 120_000;
+  const deadline = Date.now() + 180_000;
+  let reloadsLeft = 2;
+  let parkedSince = 0;
   while (Date.now() < deadline) {
     await assertNoEntraError(page);
     const lastPath = new URL(page.url()).pathname;
@@ -139,10 +142,19 @@ const finishPostMfaPrompts = async (page: Page, user: string): Promise<void> => 
     if (lastPath.endsWith("/reprocess")) {
       // Entra parks the flow here while it re-evaluates claims. It usually
       // advances on its own; when it waits for the user, a submit control is
-      // the only actionable affordance.
+      // the only actionable affordance. A CI run observed a park beyond
+      // 120 s, so a park older than 45 s gets a bounded reload escape.
       const cont = page.locator('input[type="submit"], button[type="submit"]').first();
       if (await cont.isVisible().catch(() => false)) {
         await cont.click().catch(() => undefined);
+      }
+      if (!parkedSince) parkedSince = Date.now();
+      if (reloadsLeft > 0 && Date.now() - parkedSince > 45_000) {
+        reloadsLeft -= 1;
+        parkedSince = Date.now();
+        await page
+          .reload({ waitUntil: "domcontentloaded", timeout: 30_000 })
+          .catch(() => undefined);
       }
       await page.waitForTimeout(1_000);
       continue;
