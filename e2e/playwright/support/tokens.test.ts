@@ -104,6 +104,19 @@ test("normalizeToPx and valuesMatch keep rem/px parity", () => {
   assert.equal(valuesMatch(null, "48px"), false);
 });
 
+test("valuesMatch short-circuits identical non-numeric values", () => {
+  assert.equal(
+    valuesMatch('"IBM Plex Sans", sans-serif', '"IBM Plex Sans", sans-serif'),
+    true,
+  );
+  assert.equal(
+    valuesMatch('"IBM  Plex   Sans",  sans-serif', '"IBM Plex Sans", sans-serif'),
+    true,
+  );
+  assert.equal(valuesMatch("auto", "auto"), true);
+  assert.equal(valuesMatch("uppercase", "capitalize"), false);
+});
+
 test("contrast math matches WCAG reference pairs", () => {
   assert.deepEqual(hexToRgb("#ffffff"), { r: 255, g: 255, b: 255 });
   assert.equal(getContrastRatio("#000000", "#ffffff"), 21);

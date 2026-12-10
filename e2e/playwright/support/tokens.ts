@@ -170,6 +170,12 @@ export function valuesMatch(
   tolerance = 0.5,
 ): boolean {
   if (!tokenValue) return false;
+  // Identical literal values (font stacks, keyword sizes, generic families)
+  // never survive px normalization; match them before any numeric coercion.
+  if (tokenValue === elementValue) return true;
+  if (tokenValue.replace(/\s+/g, " ") === elementValue.replace(/\s+/g, " ")) {
+    return true;
+  }
   if (isColorValue(tokenValue) && isColorValue(elementValue)) {
     return colorsMatch(tokenValue, elementValue);
   }
