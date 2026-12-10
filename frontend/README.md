@@ -67,6 +67,10 @@ From `frontend/`:
 # Install dependencies
 npm ci
 
+# Generate the gitignored mock-realm signing key and the fixtures that depend
+# on it (a fresh checkout has no key material; mockJwt() fails without it)
+node stub/keys/generate-mock-realm.mjs
+
 # Install Chromium (the E2E pre-script also installs browser dependencies)
 npx playwright install chromium
 
