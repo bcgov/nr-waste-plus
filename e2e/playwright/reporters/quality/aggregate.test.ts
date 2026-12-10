@@ -150,6 +150,9 @@ test("summarise buckets quality events by kind", () => {
 
   assert.equal(summary.a11y.checks, 1);
   assert.equal(summary.a11y.violations, 2);
+  // A recorded violation is also an executed check: gate detail must never
+  // render "N violations across 0 checks" for a run that ran checks.
+  assert.equal(summary.uiux.checks, 1);
   assert.equal(summary.uiux.violations, 1);
   assert.equal(summary.uiux.major, 1);
   assert.equal(summary.lighthouse.passed, 1);
