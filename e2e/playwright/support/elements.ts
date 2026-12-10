@@ -1,6 +1,6 @@
 import { expect, type Locator, type Page } from "@playwright/test";
 
-import { button } from "./locators.ts";
+import { button, link } from "./locators.ts";
 import { textPattern } from "./text.ts";
 
 export interface StepElement {
@@ -27,9 +27,12 @@ export async function resolveElementByTypeAndText(
 
   switch (normalizedType) {
     case "button":
-    case "link":
-      cssUsed = `${normalizedType} "${text}"`;
+      cssUsed = `button "${text}"`;
       locator = await button(page, text);
+      break;
+    case "link":
+      cssUsed = `link "${text}"`;
+      locator = await link(page, text);
       break;
     case "heading":
     case "headings":

@@ -92,6 +92,37 @@ export async function button(page: Page, name: string): Promise<Locator> {
   throw new Error(`No button or link named "${name}" was found.`);
 }
 
+/**
+ * Anchor-only counterpart of `button()`: a link assertion must not silently
+ * inspect a same-labelled button (Cypress's `cy.contains('a', name)` only ever
+ * matched anchors). Mirrors `button()`'s exact-then-substring precedence and
+ * its bounded poll for late-mounted headers.
+ */
+export async function link(page: Page, name: string): Promise<Locator> {
+  const candidates: ReadonlyArray<Locator> = [
+    page.getByRole("link", { name: exactTextPattern(name) }),
+    page.getByRole("link", { name: textPattern(name) }),
+  ];
+
+  await expect
+    .poll(
+      async () => {
+        for (const candidate of candidates) {
+          if ((await candidate.count()) > 0) return true;
+        }
+        return false;
+      },
+      { timeout: 20_000, message: `No link named "${name}" appeared` },
+    )
+    .toBe(true);
+
+  for (const candidate of candidates) {
+    if ((await candidate.count()) > 0) return candidate.first();
+  }
+
+  throw new Error(`No link named "${name}" was found.`);
+}
+
 export async function clickButton(page: Page, name: string): Promise<void> {
   await (await button(page, name)).click();
 }
