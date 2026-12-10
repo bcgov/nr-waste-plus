@@ -61,8 +61,14 @@ Then(
     await combo.click();
     // Reference-data dropdowns load asynchronously; wait until items exist before
     // typing so the listbox does not filter an empty list to 0px height.
+    // Token-exact match: `contains(@class,'cds--list-box')` substring-matches
+    // `cds--list-box__field` (the input wrapper), which holds no menu — the
+    // option list lives one ancestor up on the container carrying the whole
+    // `cds--list-box` class token.
     const listboxItems = combo
-      .locator("xpath=ancestor::*[contains(@class,'cds--list-box')][1]")
+      .locator(
+        "xpath=ancestor::*[contains(concat(' ', normalize-space(@class), ' '), ' cds--list-box ')][1]",
+      )
       .locator('[role="option"], ul[role="listbox"] li');
     await expect(listboxItems.first()).toBeVisible({ timeout: 30_000 });
     await combo.pressSequentially(option, { delay: 10 });
