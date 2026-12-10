@@ -75,14 +75,18 @@ function isLater(candidate: LighthouseEvent, current: LighthouseEvent): boolean 
   return true;
 }
 
+/** Lighthouse metrics whose numericValue is a dimensionless score, not a duration. */
+const SCORE_METRIC_IDS = new Set(["cls", "cumulative-layout-shift"]);
+
 function toMeasurement(event: LighthouseEvent): LighthouseMeasurement {
   const isCategory = event.type === "category";
+  const isScore = !isCategory && SCORE_METRIC_IDS.has(event.id.toLowerCase());
+  const format = (value: number): string =>
+    isCategory || isScore ? value.toFixed(2) : formatTiming(value);
   return {
     name: event.name,
-    value: isCategory ? event.value.toFixed(2) : formatTiming(event.value),
-    threshold: isCategory
-      ? event.threshold.toFixed(2)
-      : formatTiming(event.threshold),
+    value: format(event.value),
+    threshold: format(event.threshold),
     result: event.passed ? "PASS" : isCategory ? "FAIL" : "WARN",
     isCategory,
   };

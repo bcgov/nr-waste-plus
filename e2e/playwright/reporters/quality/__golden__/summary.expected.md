@@ -39,7 +39,7 @@ Generated at: 2026-11-26 12:00 UTC
 | Check | Value | Threshold | Result |
 | --- | --- | --- | --- |
 | Performance | 0.85 | 0.90 | FAIL |
-| CLS | 200ms | 100ms | WARN |
+| CLS | 0.20 | 0.10 | WARN |
 | LCP | 3.00s | 2.50s | WARN |
 
 ### /home — audits the dashboard — mobile 412x823 dpr 1.75 (simulate)
