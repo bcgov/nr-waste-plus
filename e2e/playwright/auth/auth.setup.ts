@@ -36,8 +36,9 @@ const MFA_STUCK_MESSAGE =
   "Entra MFA stage not recognised within 30 s: no verification-code field, alternate-method control, rejection or app redirect appeared.";
 
 // Worst-case documented waits are ~30 s landing, 30 s OTC race, 30 s code
-// entry, 60 s post-MFA prompts and 60 s app redirect; 90 s cannot cover them.
-const IDIR_SETUP_TIMEOUT_MS = 240_000;
+// entry, 120 s post-MFA prompts (Entra may park the flow on a /reprocess
+// interstitial) and 60 s app redirect; 240 s cannot cover them.
+const IDIR_SETUP_TIMEOUT_MS = 300_000;
 
 /** Records a reached IdP/app stage in the report without touching secret values. */
 const reached = async (stage: string, action: () => Promise<void>): Promise<void> => {
@@ -130,10 +131,22 @@ const finishPostMfaPrompts = async (page: Page, user: string): Promise<void> => 
   const accountTile = page.getByText(new RegExp(`^${escaped}`, "i")).first();
   const staySignedIn = page.locator('input#idBtn_Back, input[value="No"]').first();
 
-  const deadline = Date.now() + 60_000;
+  const deadline = Date.now() + 120_000;
   while (Date.now() < deadline) {
     await assertNoEntraError(page);
-    if (new URL(page.url()).pathname.startsWith("/search")) return;
+    const lastPath = new URL(page.url()).pathname;
+    if (lastPath.startsWith("/search")) return;
+    if (lastPath.endsWith("/reprocess")) {
+      // Entra parks the flow here while it re-evaluates claims. It usually
+      // advances on its own; when it waits for the user, a submit control is
+      // the only actionable affordance.
+      const cont = page.locator('input[type="submit"], button[type="submit"]').first();
+      if (await cont.isVisible().catch(() => false)) {
+        await cont.click().catch(() => undefined);
+      }
+      await page.waitForTimeout(1_000);
+      continue;
+    }
     if (await pickAccount.isVisible().catch(() => false)) {
       await accountTile.click();
       continue;
@@ -145,7 +158,7 @@ const finishPostMfaPrompts = async (page: Page, user: string): Promise<void> => 
     await page.waitForTimeout(500); // post-MFA interstitial poll (guide §1.2)
   }
   throw new Error(
-    `Entra post-MFA prompts did not resolve within 60 s (last page: ${new URL(page.url()).pathname}).`,
+    `Entra post-MFA prompts did not resolve within 120 s (last page: ${new URL(page.url()).pathname}).`,
   );
 };
 
