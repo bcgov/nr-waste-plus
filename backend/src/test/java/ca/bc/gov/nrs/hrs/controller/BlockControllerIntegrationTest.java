@@ -10,6 +10,7 @@ import static com.github.tomakehurst.wiremock.core.WireMockConfiguration.wireMoc
 import static org.mockito.Mockito.doReturn;
 import static org.springframework.boot.webmvc.test.autoconfigure.MockMvcPrint.SYSTEM_OUT;
 import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.patch;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.post;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.content;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.header;
@@ -1266,5 +1267,251 @@ class BlockControllerIntegrationTest extends AbstractTestContainerIntegrationTes
         .andExpect(status().isCreated())
         .andExpect(jsonPath("$.context").value("SUBMISSION"))
         .andExpect(jsonPath("$.text").value("Ready for review"));
+  }
+
+  @Test
+  @DisplayName("PATCH /blocks/{blockId} updates plcDate on DRAFT block and bumps ETag")
+  @WithMockJwt(idp = "bceidbusiness", cognitoGroups = {"WASTE_PLUS_SUBMITTER_00000000"})
+  void patchBlock_draftBlock_updatesPlcDateAndBumpsEtag() throws Exception {
+    BlockEntity before = blockRepository.findById(blockId).orElseThrow();
+    String etag = "\"" + before.getRevision() + "\"";
+
+    mockMvc
+        .perform(
+            patch("/api/reporting-units/{ruId}/blocks/{blockId}", reportingUnitId, blockId)
+                .with(csrf())
+                .header("If-Match", etag)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plcDate\":\"2026-06-15\"}"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("ETag", "\"" + (before.getRevision() + 1) + "\""))
+        .andExpect(jsonPath("$.plcDate").value("2026-06-15"))
+        .andExpect(jsonPath("$.revision").value(before.getRevision() + 1));
+
+    // Second sequential PATCH with the same If-Match must fail with 412
+    mockMvc
+        .perform(
+            patch("/api/reporting-units/{ruId}/blocks/{blockId}", reportingUnitId, blockId)
+                .with(csrf())
+                .header("If-Match", etag)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plcDate\":\"2026-07-01\"}"))
+        .andExpect(status().isPreconditionFailed());
+
+    // Third PATCH with the bumped ETag must succeed and bump ETag again
+    String bumpedEtag = "\"" + (before.getRevision() + 1) + "\"";
+    mockMvc
+        .perform(
+            patch("/api/reporting-units/{ruId}/blocks/{blockId}", reportingUnitId, blockId)
+                .with(csrf())
+                .header("If-Match", bumpedEtag)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plcDate\":\"2026-07-15\"}"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("ETag", "\"" + (before.getRevision() + 2) + "\""))
+        .andExpect(jsonPath("$.plcDate").value("2026-07-15"))
+        .andExpect(jsonPath("$.revision").value(before.getRevision() + 2));
+  }
+
+  @Test
+  @DisplayName("PATCH /blocks/{blockId} updates plcDate on REJECTED block")
+  @WithMockJwt(idp = "bceidbusiness", cognitoGroups = {"WASTE_PLUS_SUBMITTER_00000000"})
+  void patchBlock_rejectedBlock_updatesPlcDate() throws Exception {
+    BlockEntity block = blockRepository.findById(blockId).orElseThrow();
+    block.setDraft(false);
+    block = blockRepository.saveAndFlush(block);
+
+    StatusEventEntity rejected = new StatusEventEntity();
+    rejected.setBlockId(blockId);
+    rejected.setStatus("REJECTED");
+    rejected.setEventType("STATUS_CHANGE");
+    audit(rejected);
+    statusEventRepository.save(rejected);
+
+    String etag = "\"" + block.getRevision() + "\"";
+
+    mockMvc
+        .perform(
+            patch("/api/reporting-units/{ruId}/blocks/{blockId}", reportingUnitId, blockId)
+                .with(csrf())
+                .header("If-Match", etag)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plcDate\":\"2026-08-20\"}"))
+        .andExpect(status().isOk())
+        .andExpect(header().string("ETag", "\"" + (block.getRevision() + 1) + "\""))
+        .andExpect(jsonPath("$.state").value("REJECTED"))
+        .andExpect(jsonPath("$.plcDate").value("2026-08-20"));
+  }
+
+  @Test
+  @DisplayName("PATCH /blocks/{blockId} returns 412 for missing or stale If-Match without modifying block")
+  @WithMockJwt(idp = "bceidbusiness", cognitoGroups = {"WASTE_PLUS_SUBMITTER_00000000"})
+  void patchBlock_missingOrStaleIfMatch_returnsPreconditionFailed() throws Exception {
+    BlockEntity before = blockRepository.findById(blockId).orElseThrow();
+
+    mockMvc
+        .perform(
+            patch("/api/reporting-units/{ruId}/blocks/{blockId}", reportingUnitId, blockId)
+                .with(csrf())
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plcDate\":\"2026-06-15\"}"))
+        .andExpect(status().isPreconditionFailed());
+
+    mockMvc
+        .perform(
+            patch("/api/reporting-units/{ruId}/blocks/{blockId}", reportingUnitId, blockId)
+                .with(csrf())
+                .header("If-Match", "\"9999\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plcDate\":\"2026-06-15\"}"))
+        .andExpect(status().isPreconditionFailed());
+
+    BlockEntity after = blockRepository.findById(blockId).orElseThrow();
+    org.assertj.core.api.Assertions.assertThat(after.getRevision()).isEqualTo(before.getRevision());
+    org.assertj.core.api.Assertions.assertThat(after.getPlcDate()).isEqualTo(before.getPlcDate());
+  }
+
+  @Test
+  @DisplayName("PATCH /blocks/{blockId} returns 409 before 412 on non-editable block with stale If-Match")
+  @WithMockJwt(idp = "idir", cognitoGroups = {"WASTE_PLUS_ADMIN"})
+  void patchBlock_nonEditableStateWithStaleIfMatch_returnsConflict() throws Exception {
+    BlockEntity block = blockRepository.findById(blockId).orElseThrow();
+    block.setDraft(false);
+    blockRepository.saveAndFlush(block);
+
+    StatusEventEntity approved = new StatusEventEntity();
+    approved.setBlockId(blockId);
+    approved.setStatus("APPROVED");
+    approved.setEventType("STATUS_CHANGE");
+    audit(approved);
+    statusEventRepository.save(approved);
+
+    mockMvc
+        .perform(
+            patch("/api/reporting-units/{ruId}/blocks/{blockId}", reportingUnitId, blockId)
+                .with(csrf())
+                .header("If-Match", "\"9999\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plcDate\":\"2026-06-15\"}"))
+        .andExpect(status().isConflict());
+  }
+
+  @Test
+  @DisplayName("PATCH /blocks/{blockId} returns 400 for malformed date JSON")
+  @WithMockJwt(idp = "bceidbusiness", cognitoGroups = {"WASTE_PLUS_SUBMITTER_00000000"})
+  void patchBlock_malformedDate_returnsBadRequest() throws Exception {
+    BlockEntity before = blockRepository.findById(blockId).orElseThrow();
+    String etag = "\"" + before.getRevision() + "\"";
+
+    mockMvc
+        .perform(
+            patch("/api/reporting-units/{ruId}/blocks/{blockId}", reportingUnitId, blockId)
+                .with(csrf())
+                .header("If-Match", etag)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plcDate\":\"2026-99-99\"}"))
+        .andExpect(status().isBadRequest());
+  }
+
+  @Test
+  @DisplayName("PATCH /blocks/{blockId} returns 403 for VIEWER role")
+  @WithMockJwt(idp = "bceidbusiness", cognitoGroups = {"WASTE_PLUS_VIEWER_00000000"})
+  void patchBlock_viewerRole_returnsForbidden() throws Exception {
+    mockMvc
+        .perform(
+            patch("/api/reporting-units/{ruId}/blocks/{blockId}", reportingUnitId, blockId)
+                .with(csrf())
+                .header("If-Match", "\"0\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plcDate\":\"2026-06-15\"}"))
+        .andExpect(status().isForbidden());
+  }
+
+  @Test
+  @DisplayName("PATCH /blocks/{blockId} returns 404 for non-existent block")
+  @WithMockJwt(idp = "bceidbusiness", cognitoGroups = {"WASTE_PLUS_SUBMITTER_00000000"})
+  void patchBlock_nonExistentBlock_returnsNotFound() throws Exception {
+    mockMvc
+        .perform(
+            patch("/api/reporting-units/{ruId}/blocks/{blockId}", reportingUnitId, 999999L)
+                .with(csrf())
+                .header("If-Match", "\"0\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plcDate\":\"2026-06-15\"}"))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  @DisplayName("PATCH /blocks/{blockId} returns 422 when plcDate is in the future")
+  @WithMockJwt(idp = "bceidbusiness", cognitoGroups = {"WASTE_PLUS_SUBMITTER_00000000"})
+  void patchBlock_futurePlcDate_returnsUnprocessableContent() throws Exception {
+    BlockEntity before = blockRepository.findById(blockId).orElseThrow();
+    String etag = "\"" + before.getRevision() + "\"";
+    String futureDate = LocalDate.now().plusDays(1).toString();
+
+    mockMvc
+        .perform(
+            patch("/api/reporting-units/{ruId}/blocks/{blockId}", reportingUnitId, blockId)
+                .with(csrf())
+                .header("If-Match", etag)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plcDate\":\"" + futureDate + "\"}"))
+        .andExpect(status().isUnprocessableContent());
+  }
+
+  @Test
+  @DisplayName("PATCH /blocks/{blockId} returns 404 for BCeID caller from another client")
+  @WithMockJwt(idp = "bceidbusiness", cognitoGroups = {"WASTE_PLUS_SUBMITTER_99999999"})
+  void patchBlock_otherClientBceid_returnsNotFound() throws Exception {
+    mockMvc
+        .perform(
+            patch("/api/reporting-units/{ruId}/blocks/{blockId}", reportingUnitId, blockId)
+                .with(csrf())
+                .header("If-Match", "\"0\"")
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plcDate\":\"2026-06-15\"}"))
+        .andExpect(status().isNotFound());
+  }
+
+  @Test
+  @DisplayName("CORS preflight and PATCH allow If-Match and expose ETag from application.yml")
+  @WithMockJwt(idp = "bceidbusiness", cognitoGroups = {"WASTE_PLUS_SUBMITTER_00000000"})
+  void patchBlock_corsPreflight_allowsIfMatchAndExposesEtag() throws Exception {
+    mockMvc
+        .perform(
+            MockMvcRequestBuilders.options(
+                    "/api/reporting-units/{ruId}/blocks/{blockId}", reportingUnitId, blockId)
+                .header("Origin", "http://localhost:3000")
+                .header("Access-Control-Request-Method", "PATCH")
+                .header("Access-Control-Request-Headers", "If-Match, Content-Type"))
+        .andExpect(status().isOk())
+        .andExpect(
+            header()
+                .string(
+                    "Access-Control-Allow-Methods",
+                    org.hamcrest.Matchers.containsString("PATCH")))
+        .andExpect(
+            header()
+                .string(
+                    "Access-Control-Allow-Headers",
+                    org.hamcrest.Matchers.containsString("If-Match")));
+
+    BlockEntity before = blockRepository.findById(blockId).orElseThrow();
+    String etag = "\"" + before.getRevision() + "\"";
+
+    mockMvc
+        .perform(
+            patch("/api/reporting-units/{ruId}/blocks/{blockId}", reportingUnitId, blockId)
+                .with(csrf())
+                .header("Origin", "http://localhost:3000")
+                .header("If-Match", etag)
+                .contentType(MediaType.APPLICATION_JSON)
+                .content("{\"plcDate\":\"2026-06-15\"}"))
+        .andExpect(status().isOk())
+        .andExpect(
+            header()
+                .string(
+                    "Access-Control-Expose-Headers",
+                    org.hamcrest.Matchers.containsString("ETag")));
   }
 }
