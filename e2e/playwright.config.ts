@@ -140,11 +140,19 @@ export default defineConfig({
       // stale generated spec must never move the real logout into journeys.
       testIgnore: LOGOUTS_SPEC,
       dependencies: ["setup"],
+      // Step-level waits legitimately run to 30 s (dropdown population, cold
+      // app loads); a 30 s test budget cannot contain a 30 s expect, and the
+      // results gate trips on annotation failures even when a retry passes.
+      timeout: 90_000,
       use: { ...devices["Desktop Chrome"], viewport: VIEWPORT },
     },
     {
       name: "logouts",
       testDir: logoutsTestDir,
+      // The teardown performs a real IdP logout: its first step navigates the
+      // app cold on the shared Silver route, which observed >30 s loads on CI
+      // (annotation-only failure that still trips the PR results gate).
+      timeout: 90_000,
       // Keep the teardown project empty when logouts is not requested at all.
       testIgnore: logoutsRequested ? undefined : LOGOUTS_SPEC,
       use: { ...devices["Desktop Chrome"], viewport: VIEWPORT },
