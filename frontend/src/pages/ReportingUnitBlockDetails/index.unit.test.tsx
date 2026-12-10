@@ -1,5 +1,6 @@
 import { act, screen, waitFor } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { act as reactAct, useReducer } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { useBlockDetailsQuery, useReportingUnitDetailsQuery } from '@/config/react-query/hooks';
@@ -249,6 +250,44 @@ describe('ReportingUnitBlockDetailsPage', () => {
 
       expect(screen.queryByTestId('rublock-retry')).toBeNull();
     });
+
+    it('shouldKeepAlert_whenErrorArrivesWhileTheBlockQueryIsStillLoading', async () => {
+      mockQuery({ data: undefined, isError: true });
+      mockBlockQuery({ data: undefined, isLoading: true });
+
+      let forceRerender = () => {};
+      const Harness = () => {
+        const [, rerender] = useReducer((count: number) => count + 1, 0);
+        forceRerender = rerender;
+        return <ReportingUnitBlockDetailsPage />;
+      };
+
+      await renderWithApp(<Harness />);
+      await act(async () => {
+        await Promise.resolve();
+      });
+
+      act(() => {
+        sendEvent({
+          title: 'Internal Server Error',
+          description: 'An unexpected error occurred.',
+          eventType: 'error',
+          displayMode: 'inline',
+          eventTarget: EVENT_TARGET,
+        });
+      });
+
+      const alertWhileLoading = screen.getByRole('alert');
+      expect(alertWhileLoading.textContent).toContain('Internal Server Error');
+
+      reactAct(() => {
+        mockBlockQuery({ data: defaultBlockData });
+        forceRerender();
+      });
+
+      const alertAfterLoad = screen.getByRole('alert');
+      expect(alertAfterLoad.textContent).toContain('Internal Server Error');
+    });
   });
 
   describe('block not found error', () => {
@@ -292,7 +331,9 @@ describe('ReportingUnitBlockDetailsPage', () => {
       await renderPage();
 
       expect(screen.getByTestId('rublock-banner')).toBeTruthy();
-      expect(screen.getByRole('heading', { level: 2, name: 'Reporting unit summary' })).toBeTruthy();
+      expect(
+        screen.getByRole('heading', { level: 2, name: 'Reporting unit summary' }),
+      ).toBeTruthy();
       expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Block ID 12');
       expect(screen.queryByTestId('legacy-data-tag')).toBeNull();
     });
@@ -307,7 +348,9 @@ describe('ReportingUnitBlockDetailsPage', () => {
         screen.getByText('Required data is missing or an error occurred while loading.'),
       ).toBeTruthy();
       expect(screen.queryByTestId('rublock-banner')).toBeNull();
-      expect(screen.queryByRole('heading', { level: 2, name: 'Reporting unit summary' })).toBeNull();
+      expect(
+        screen.queryByRole('heading', { level: 2, name: 'Reporting unit summary' }),
+      ).toBeNull();
       expect(screen.queryByRole('tab', { name: 'Block details' })).toBeNull();
     });
 

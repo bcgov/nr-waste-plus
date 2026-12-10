@@ -68,6 +68,7 @@ describe('ThemeContext', () => {
     await userEvent.click(setThemeButton);
     expect(CARBON_THEMES).toContain(screen.getByTestId('theme-value').textContent);
     expect(screen.getByTestId('theme-value').textContent).toBe('g100');
+    expect(document.documentElement.dataset.carbonTheme).toBe('g100');
   });
 
   it('toggleTheme toggles between g10 and g100', async () => {
@@ -84,12 +85,14 @@ describe('ThemeContext', () => {
     await waitFor(() => {
       expect(screen.getByTestId('theme-value').textContent).toBe('g100');
     });
+    expect(document.documentElement.dataset.carbonTheme).toBe('g100');
 
     // Toggle again should set back to g10
     await user.click(screen.getByText('Toggle'));
     await waitFor(() => {
       expect(screen.getByTestId('theme-value').textContent).toBe('g10');
     });
+    expect(document.documentElement.dataset.carbonTheme).toBe('g10');
   });
 
   it('announces the new mode when the theme is toggled', async () => {
