@@ -4,6 +4,7 @@ import ca.bc.gov.nrs.hrs.dto.base.IdentityProvider;
 import ca.bc.gov.nrs.hrs.dto.base.Role;
 import ca.bc.gov.nrs.hrs.dto.block.BlockListItemDto;
 import ca.bc.gov.nrs.hrs.dto.block.BlockMarkDto;
+import ca.bc.gov.nrs.hrs.dto.block.BlockPatchRequestDto;
 import ca.bc.gov.nrs.hrs.dto.block.BlockResponseDto;
 import ca.bc.gov.nrs.hrs.dto.block.BlockType;
 import ca.bc.gov.nrs.hrs.dto.block.DistrictAverageVolumeRowDto;
@@ -30,9 +31,11 @@ import ca.bc.gov.nrs.hrs.repository.block.BlockMarkRepository;
 import ca.bc.gov.nrs.hrs.repository.block.BlockRepository;
 import ca.bc.gov.nrs.hrs.repository.block.ReportingUnitRepository;
 import ca.bc.gov.nrs.hrs.repository.block.StatusEventRepository;
+import ca.bc.gov.nrs.hrs.util.ConditionalRequestSupport;
 import ca.bc.gov.nrs.hrs.util.JwtPrincipalUtil;
 import io.micrometer.observation.annotation.Observed;
 import io.micrometer.tracing.annotation.NewSpan;
+import jakarta.servlet.http.HttpServletRequest;
 import java.math.BigDecimal;
 import java.sql.SQLException;
 import java.time.Clock;
@@ -72,6 +75,7 @@ public class BlockService {
   private final BlockMarkRepository blockMarkRepository;
   private final BlockMarkMapper blockMarkMapper;
   private final BlockAreaSegmentRepository blockAreaSegmentRepository;
+  private final BlockChildAccessSupport blockChildAccessSupport;
 
   private Clock clock = Clock.systemDefaultZone();
 
@@ -281,6 +285,57 @@ public class BlockService {
 
     enforceClientScope(jwt, reportingUnitId, clientNumber);
 
+    return buildPostgresBlockResponseDto(block);
+  }
+
+  /**
+   * Applies partial updates to a Postgres-backed submission block under pessimistic locking and
+   * optimistic concurrency control via {@code If-Match}.
+   *
+   * <p>Only {@code plcDate} is updated; when {@code plcDate} is {@code null}, the existing value
+   * is preserved. Editability and role permissions are checked before {@code If-Match}. The
+   * revision is bumped only when the value actually changes.
+   *
+   * @param jwt caller JWT principal
+   * @param reportingUnitId owning reporting unit identifier
+   * @param blockId target block identifier
+   * @param request HTTP request (used to extract {@code If-Match} header)
+   * @param patchRequest patch payload
+   * @return updated block details with bumped {@code revision} and {@code version} (if changed),
+   *     or unchanged details with original ETag (if no change)
+   */
+  @NewSpan
+  @Transactional
+  public BlockResponseDto patchBlock(
+      Jwt jwt,
+      Long reportingUnitId,
+      Long blockId,
+      HttpServletRequest request,
+      BlockPatchRequestDto patchRequest) {
+    ReportingUnitEntity reportingUnit =
+        blockChildAccessSupport.loadAuthorizedReportingUnit(jwt, reportingUnitId);
+    BlockEntity block = blockChildAccessSupport.loadBlockForUpdate(reportingUnitId, blockId);
+    blockChildAccessSupport.requireEditable(jwt, reportingUnit, block);
+    ConditionalRequestSupport.requireMatch(request, block.getRevision());
+
+    boolean changed = false;
+    if (patchRequest != null && patchRequest.plcDate() != null) {
+      LocalDate existing = block.getPlcDate();
+      if (!patchRequest.plcDate().equals(existing)) {
+        block.setPlcDate(patchRequest.plcDate());
+        changed = true;
+      }
+    }
+
+    if (changed) {
+      blockChildAccessSupport.bumpBlockRevision(block);
+    }
+
+    return buildPostgresBlockResponseDto(block);
+  }
+
+  private BlockResponseDto buildPostgresBlockResponseDto(BlockEntity block) {
+    Long blockId = block.getId();
     BlockResponseDto dto = blockMapper.toResponseDto(block);
     dto = dto.withState(resolveBlockState(blockId, block.isDraft()));
     dto =
