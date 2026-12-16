@@ -108,9 +108,10 @@ jobs:
           CI: "true"
           PW_MIN_LOAD_INTERVAL_MS: "1000"
           # Playwright's failed-test page snapshot includes the aria text of the
-          # IdP form, which can contain the IDIR username. Disable the HTML
-          # reporter's Copy prompt so it cannot be lifted from the public
-          # artifact. Trace/video are already off in the config.
+          # IdP form, which can contain the IDIR username. Suppress the snapshot
+          # (PLAYWRIGHT_NO_COPY_PROMPT) and the HTML reporter's Copy prompt
+          # (PLAYWRIGHT_HTML_NO_COPY_PROMPT). Trace/video are already off.
+          PLAYWRIGHT_NO_COPY_PROMPT: "1"
           PLAYWRIGHT_HTML_NO_COPY_PROMPT: "1"
           idir_username: ${{ secrets.IDIR_CSS_USERNAME }}
           idir_password: ${{ secrets.IDIR_CSS_PASSWORD }}
