@@ -20,7 +20,7 @@ jobs:
       # IMMEDIATE, and the PR deployment may already be gone.
       - name: Scale down legacy
         continue-on-error: true
-        uses: bcgov/action-oc-runner@111868d1fc50db0a40417ba321d865ef5c931bbd # v1.7.0
+        uses: bcgov/action-oc-runner@09ecfc6141203585ee5fe055a2c6e02b33831971 # v1.7.1
         env:
           STOP_NAMESPACE: ${{ secrets.OC_NAMESPACE }}
           STOP_DEPLOYMENT: nr-waste-plus-${{ github.event.number }}-legacy
@@ -36,7 +36,7 @@ jobs:
       # leaked pluggable database keeps using the instance's memory.
       - name: Remove the PR Oracle database
         if: ${{ !cancelled() }}
-        uses: bcgov/action-oc-runner@111868d1fc50db0a40417ba321d865ef5c931bbd # v1.7.0
+        uses: bcgov/action-oc-runner@09ecfc6141203585ee5fe055a2c6e02b33831971 # v1.7.1
         env:
           PR_NUMBER: ${{ github.event.number }}
         with:
@@ -50,7 +50,7 @@ jobs:
       # stay for the other open PRs.
       - name: Remove the PR MinIO bucket
         if: ${{ !cancelled() }}
-        uses: bcgov/action-oc-runner@111868d1fc50db0a40417ba321d865ef5c931bbd # v1.7.0
+        uses: bcgov/action-oc-runner@09ecfc6141203585ee5fe055a2c6e02b33831971 # v1.7.1
         env:
           OBJECT_STORAGE_BUCKET: ${{ secrets.OBJECT_STORAGE_BUCKET || 'nr-waste' }}-pr-${{ github.event.number }}
         with:
@@ -65,7 +65,7 @@ jobs:
       - name: Remove the PR PostgreSQL database
         id: remove-pg
         if: ${{ !cancelled() }}
-        uses: bcgov/action-oc-runner@111868d1fc50db0a40417ba321d865ef5c931bbd # v1.7.0
+        uses: bcgov/action-oc-runner@09ecfc6141203585ee5fe055a2c6e02b33831971 # v1.7.1
         env:
           PR_NUMBER: ${{ github.event.number }}
           RUN_ATTEMPT: ${{ github.run_attempt }}
@@ -81,7 +81,7 @@ jobs:
       - name: Remove the PR PostgreSQL CronJobs and credentials
         if: ${{ !cancelled() && steps.remove-pg.outcome == 'success' }}
         continue-on-error: true
-        uses: bcgov/action-oc-runner@111868d1fc50db0a40417ba321d865ef5c931bbd # v1.7.0
+        uses: bcgov/action-oc-runner@09ecfc6141203585ee5fe055a2c6e02b33831971 # v1.7.1
         with:
           oc_namespace: cffaf3-tools
           oc_server: ${{ secrets.oc_server }}
@@ -98,7 +98,7 @@ jobs:
       - name: Remove completed pods and jobs (cronjobs)
         if: ${{ !cancelled() }}
         continue-on-error: true
-        uses: bcgov/action-oc-runner@111868d1fc50db0a40417ba321d865ef5c931bbd # v1.7.0
+        uses: bcgov/action-oc-runner@09ecfc6141203585ee5fe055a2c6e02b33831971 # v1.7.1
         with:
           oc_namespace: cffaf3-tools
           oc_token: ${{ secrets.oc_token_tools }}
