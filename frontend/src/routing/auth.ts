@@ -27,7 +27,7 @@ type ComputeAuthRedirectInput = {
  * Decision order (must match the legacy guard exactly):
  * 1. `isLoading` → `null` (the layout renders the loading overlay).
  * 2. No user → `/login` (skipped when already on `/login` — the login hop is
- *    external/Cognito and re-entering would loop).
+ *    external/SSO and re-entering would loop).
  * 3. `no-role` status → `/no-role`.
  * 4. `role-error` status → `/unauthorized?reason=<CODE>`, **except** when the
  *    user is already on `/unauthorized` (loop guard).

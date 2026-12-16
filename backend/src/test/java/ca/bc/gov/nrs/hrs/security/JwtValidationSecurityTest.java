@@ -149,7 +149,7 @@ class JwtValidationSecurityTest {
             existing.put("aud", java.util.List.of(audience));
           }
         })
-        .claim("cognito:groups", java.util.List.of("WASTE_PLUS_VIEWER"))
+        .claim("client_roles", java.util.List.of("WASTE_PLUS_VIEWER"))
         .build();
     return encoder.encode(JwtEncoderParameters.from(
         JwsHeader.with(org.springframework.security.oauth2.jose.jws.SignatureAlgorithm.RS256)

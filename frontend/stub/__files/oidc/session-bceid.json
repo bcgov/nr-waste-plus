@@ -1,0 +1,35 @@
+{
+  "id_token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6Im1vY2stcmVhbG0ta2V5LTEifQ.eyJpc3MiOiJodHRwOi8vbG9jYWxob3N0OjgxODEvcmVhbG1zL3N0YW5kYXJkIiwiYXVkIjoid2FzdGUtd2FzdGUtcGx1cy02NzI5IiwiYXpwIjoid2FzdGUtd2FzdGUtcGx1cy02NzI5IiwiZXhwIjoxODkzNDU2MDAwLCJpYXQiOjE3NTAwMDAwMDAsImp0aSI6Im1vY2stYmNlaWQtaWQiLCJmaWQiOiJtb2NrLWJjZWlkIiwic3ViIjoiMGM1ZDhlYzItN2ZmMi00YTNlLTlmNGItOGMyYTVkMWU3YjMxIiwiaWRlbnRpdHlfcHJvdmlkZXIiOiJiY2VpZGJ1c2luZXNzIiwiYmNlaWRfdXNlcm5hbWUiOiJ1YXR0ZXN0IiwiZGlzcGxheV9uYW1lIjoiVWF0IFRlc3QiLCJlbWFpbCI6InVhdHRlc3RAZ292LmJjLmNhIiwiZ2l2ZW5fbmFtZSI6IlVhdCIsImZhbWlseV9uYW1lIjoiVGVzdCIsImJjZWlkX3VzZXJfZ3VpZCI6IjBDNUQ4RUMyN0ZGMjRBM0U5RjRCOEMyQTVEMUU3QjMxIiwiYmNlaWRfYnVzaW5lc3NfZ3VpZCI6IkQ0RTVGNkE3QjhDOTREMEUxRjJBM0I0QzVENkU3RjgwIiwiYmNlaWRfYnVzaW5lc3NfbmFtZSI6IlVhdCBUZXN0IEJ1c2luZXNzIiwicHJlZmVycmVkX3VzZXJuYW1lIjoiMGM1ZDhlYzItN2ZmMi00YTNlLTlmNGItOGMyYTVkMWU3YjMxQGJjZWlkYnVzaW5lc3MiLCJjbGllbnRfcm9sZXMiOlsiV0FTVEVfUExVU19WSUVXRVJfMDAxNDc2MDMiLCJXQVNURV9QTFVTX1NVQk1JVFRFUl8wMDAxMDAwNSIsIldBU1RFX1BMVVNfU1VCTUlUVEVSXzAwMDExNDU3IiwiV0FTVEVfUExVU19TVUJNSVRURVJfMDAwMDEyNzEiXX0.S41ZNdyGFelaEIONXqTLeEvXjIaQUMN1mBXQo8xsvFSP8qvyywdfSovicRTJIrXLISzhbctBARMGGIaS6lc1zrJqmEV93J0BMNNsoffLokMKn5Ybmqj0PiPvLd7ho-MGB8Uem8ktx9XKA4ugDN18UIAmXsnTZELWOFk7odSE2Zig4nCuFe58ICa7PyDynww1bqnqEhMnayDJio-O4UnyjJyItcO0Jy82jpr_hTnlL4dpz5oTLmKnpyTBvnTUDBPMCUzNIlvGxk8JOop1T8yx_7DSgVPdossXDUkz7I4uVrQm1AafdEd-wehZ5BolnhdJKQyzSFXWl_Q43gJhJVciQg",
+  "session_state": null,
+  "access_token": "eyJhbGciOiJSUzI1NiIsInR5cCI6IkpXVCIsImtpZCI6Im1vY2stcmVhbG0ta2V5LTEifQ.eyJmaWQiOiJtb2NrLWJjZWlkIiwiaXNzIjoiaHR0cDovL2xvY2FsaG9zdDo4MTgxL3JlYWxtcy9zdGFuZGFyZCIsImF1ZCI6Indhc3RlLXdhc3RlLXBsdXMtNjcyOSIsImF6cCI6Indhc3RlLXdhc3RlLXBsdXMtNjcyOSIsImV4cCI6MTg5MzQ1NjAwMCwiaWF0IjoxNzUwMDAwMDAwLCJqdGkiOiJtb2NrLWJjZWlkLWFjY2VzcyIsInN1YiI6IjBjNWQ4ZWMyLTdmZjItNGEzZS05ZjRiLThjMmE1ZDFlN2IzMSIsImlkZW50aXR5X3Byb3ZpZGVyIjoiYmNlaWRidXNpbmVzcyIsImJjZWlkX3VzZXJuYW1lIjoidWF0dGVzdCIsImRpc3BsYXlfbmFtZSI6IlVhdCBUZXN0IiwiZW1haWwiOiJ1YXR0ZXN0QGdvdi5iYy5jYSIsImdpdmVuX25hbWUiOiJVYXQiLCJmYW1pbHlfbmFtZSI6IlRlc3QiLCJiY2VpZF91c2VyX2d1aWQiOiIwQzVEOEVDMjdGRjI0QTNFOUY0QjhDMkE1RDFFN0IzMSIsImJjZWlkX2J1c2luZXNzX2d1aWQiOiJENEU1RjZBN0I4Qzk0RDBFMUYyQTNCNEM1RDZFN0Y4MCIsImJjZWlkX2J1c2luZXNzX25hbWUiOiJVYXQgVGVzdCBCdXNpbmVzcyIsInByZWZlcnJlZF91c2VybmFtZSI6IjBjNWQ4ZWMyLTdmZjItNGEzZS05ZjRiLThjMmE1ZDFlN2IzMUBiY2VpZGJ1c2luZXNzIiwiY2xpZW50X3JvbGVzIjpbIldBU1RFX1BMVVNfVklFV0VSXzAwMTQ3NjAzIiwiV0FTVEVfUExVU19TVUJNSVRURVJfMDAwMTAwMDUiLCJXQVNURV9QTFVTX1NVQk1JVFRFUl8wMDAxMTQ1NyIsIldBU1RFX1BMVVNfU1VCTUlUVEVSXzAwMDAxMjcxIl19.nutnwcYlU9uuwEaNsifn9oYgSPRCgN7pJbQzPxnGaTm_CErLJCxcUaV5V2UYTbbbE0pvgESfkEaMAUvgnpyLxxDl1cG985YWtdBpO5kKE0T_98ZIZfB8i9FRP_p_AVu3RLX9M7Myj9YNJXgtygY5BdEv-ef8k3nU1pmMRvVTgIw-QTExwffyKO8jQlVfedb2leOngIrH-NKr2b4h3ArxJZqx-J7amtJt2ly4uLYIZEgsl0pyAGPDgcYOiaJQPVhp9oS5_LVFXtFE1Mz87UiO9rZqvx_SYk-BJzu9whyMz5r12jwdaoQRHVdo7S4bIu4y7YKsHJ7zZjdiUoM8V3FBDQ",
+  "refresh_token": "mock-refresh-bceid",
+  "token_type": "Bearer",
+  "scope": "openid profile email",
+  "profile": {
+    "iss": "http://localhost:8181/realms/standard",
+    "aud": "waste-waste-plus-6729",
+    "azp": "waste-waste-plus-6729",
+    "exp": 1893456000,
+    "iat": 1750000000,
+    "jti": "mock-bceid-id",
+    "fid": "mock-bceid",
+    "sub": "0c5d8ec2-7ff2-4a3e-9f4b-8c2a5d1e7b31",
+    "identity_provider": "bceidbusiness",
+    "bceid_username": "uattest",
+    "display_name": "Uat Test",
+    "email": "uattest@gov.bc.ca",
+    "given_name": "Uat",
+    "family_name": "Test",
+    "bceid_user_guid": "0C5D8EC27FF24A3E9F4B8C2A5D1E7B31",
+    "bceid_business_guid": "D4E5F6A7B8C94D0E1F2A3B4C5D6E7F80",
+    "bceid_business_name": "Uat Test Business",
+    "preferred_username": "0c5d8ec2-7ff2-4a3e-9f4b-8c2a5d1e7b31@bceidbusiness",
+    "client_roles": [
+      "WASTE_PLUS_VIEWER_00147603",
+      "WASTE_PLUS_SUBMITTER_00010005",
+      "WASTE_PLUS_SUBMITTER_00011457",
+      "WASTE_PLUS_SUBMITTER_00001271"
+    ]
+  },
+  "expires_at": 1893456000
+}

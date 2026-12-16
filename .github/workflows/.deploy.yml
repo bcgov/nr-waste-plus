@@ -21,7 +21,7 @@ on:
         default: ""
         type: string
       zone:
-        description: Cognito environment; dev, test or prod
+        description: Deployment zone; dev, test or prod
         default: "dev"
         type: string
       oracledb-port:
@@ -80,6 +80,16 @@ on:
         required: false
         type: string
         default: ""
+      rate-limit-tcp:
+        description: HAProxy TCP connection rate limit per client IP
+        required: false
+        type: string
+        default: "75"
+      rate-limit-http:
+        description: HAProxy HTTP request rate limit per client IP
+        required: false
+        type: string
+        default: "150"
 
 permissions: {}
 
@@ -149,9 +159,10 @@ jobs:
             -p ORACLEDB_HOST=${{ secrets.ORACLEDB_HOST }}
             -p ORACLEDB_SERVICENAME=${{ inputs.oracledb-servicename || secrets.ORACLEDB_SERVICENAME }}
             -p ORACLEDB_SECRET=${{ secrets.ORACLEDB_SECRET }}
-            -p COGNITO_CLIENT_ID=${{ secrets.COGNITO_CLIENT_ID }}
-            -p COGNITO_ENVIRONMENT=${{ inputs.target || 'dev' }}
-            -p COGNITO_USER_POOL=${{ secrets.COGNITO_USER_POOL }}
+            -p KEYCLOAK_CLIENT_ID=${{ secrets.KEYCLOAK_CLIENT_ID }}
+            -p KEYCLOAK_ISSUER_URI=${{ secrets.KEYCLOAK_ISSUER_URI }}
+            -p VITE_KEYCLOAK_CLIENT_ID=${{ secrets.KEYCLOAK_CLIENT_ID }}
+            -p VITE_KEYCLOAK_URL=${{ secrets.KEYCLOAK_ISSUER_URI }}
             -p VITE_NODE_ENV=openshift-${{ inputs.target }}
             -p URL_FRONTEND=${{ inputs.url }}
             -p LANDING_URL=${{ inputs.url }}
@@ -166,7 +177,6 @@ jobs:
             -p CLIENT_BASE_URL=${{ secrets.CLIENT_API_URL }}
             -p CLIENT_BASE_KEY=${{ secrets.CLIENT_API_KEY }}
             -p VITE_CLIENT_BASE_URL=${{ secrets.CLIENT_APP_URL }}
-            -p VITE_FAM_DOMAIN=${{ secrets.FAM_DOMAIN }}
             -p VITE_BCEID_HELP=${{ secrets.VITE_BCEID_HELP }}
             -p VITE_IDIR_HELP=${{ secrets.VITE_IDIR_HELP }}
             -p OBJECT_STORAGE_ENDPOINT=${{ inputs.object-storage-endpoint || secrets.OBJECT_STORAGE_ENDPOINT }}
@@ -191,6 +201,8 @@ jobs:
             overwrite: true
             parameters: -p URL=${{ inputs.url }}
               -p CONFIG_MAP="${{ inputs.configmap-frontend }}"
+              -p RATE_LIMIT_TCP=${{ inputs.rate-limit-tcp }}
+              -p RATE_LIMIT_HTTP=${{ inputs.rate-limit-http }}
           - name: backend
             overwrite: true
             parameters: -p FRONTEND_URL=${{ inputs.url }}
