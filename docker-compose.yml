@@ -19,19 +19,14 @@ x-defaults: &defaults
 
 services:
   # Postgres Database Service
-  # We use by default the docker image we build locally, but you can
-  # uncomment the image line to use the official image from Docker Hub,
-  # and comment out the build section.
+  # Pinned PostGIS image (PostgreSQL 19) from Docker Hub.
   database:
     container_name: *POSTGRES_HOST
     environment:
       POSTGRES_USER: *POSTGRES_USER
       POSTGRES_PASSWORD: *POSTGRES_PASSWORD
       POSTGRES_DB: *POSTGRES_DATABASE
-    build:
-      context: database
-      dockerfile: Dockerfile
-    #image: postgres:13.23
+    image: postgis/postgis:19-3.7-alpine
     ports: [5432:5432]
     volumes: ["/pgdata"]
     healthcheck:

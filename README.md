@@ -12,7 +12,6 @@ journey tests.
 | `backend/` | Frontend-facing API, application services, PostgreSQL persistence, and integrations | [Backend README](backend/README.md) |
 | `legacy/` | Oracle-backed legacy APIs and reference-data capabilities used through the backend integration boundary | [Legacy README](legacy/README.md) |
 | `e2e/` | Playwright and Gherkin scenarios for deployed application journeys | [E2E README](e2e/README.md) |
-| `database/` | PostgreSQL container image definition for the local Compose environment | — |
 <!-- markdownlint-enable MD013 -->
 
 ## How the services fit together
@@ -68,7 +67,9 @@ docker compose up -d database legacydb legacyflyway minio minio-init
 ```
 
 This starts dependencies only; each module guide documents its application
-commands and test setup. The PostgreSQL image is based on PostgreSQL 17.11.
+commands and test setup. The Compose database service uses the pinned
+[`postgis/postgis:19-3.7-alpine`](https://hub.docker.com/r/postgis/postgis)
+image (PostgreSQL 19 with PostGIS).
 
 ## Repository checks
 
