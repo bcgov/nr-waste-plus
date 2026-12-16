@@ -147,6 +147,7 @@ jobs:
         with:
           name: e2e-results-${{ matrix.target }}
           path: frontend/test-results/
+          if-no-files-found: ignore
 
       - name: Upload e2e html report
         uses: actions/upload-artifact@v7

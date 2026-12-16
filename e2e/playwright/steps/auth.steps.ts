@@ -29,13 +29,14 @@ Then(
     const panel = page.getByTestId("header-panel");
     // Poll a boolean so neither the configured account nor the rendered panel
     // text reaches the assertion report; artifacts are uploaded even when the
-    // CI secret scan fails.
+    // CI secret scan fails. The comparison ignores case: Entra treats the UPN
+    // case-insensitively and the profile renders the email as issued.
     await expect
       .poll(
         async () =>
-          (await panel.textContent().catch(() => null))?.includes(
-            `Email: ${expected}`,
-          ) ?? false,
+          (await panel.textContent().catch(() => null))
+            ?.toLowerCase()
+            .includes(`email: ${expected.toLowerCase()}`) ?? false,
         {
           timeout: 30_000,
           message: "profile email does not match the configured account",
