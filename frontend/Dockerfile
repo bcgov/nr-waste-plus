@@ -1,4 +1,4 @@
-FROM node:26.14-bookworm-slim AS build
+FROM node:26.15-bookworm-slim AS build
 
 # Cache npm dependencies by copying package files first
 WORKDIR /app
