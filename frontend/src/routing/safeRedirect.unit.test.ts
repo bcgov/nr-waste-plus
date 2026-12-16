@@ -17,6 +17,18 @@ describe('getSafeRedirectTarget (T-02)', () => {
     expect(getSafeRedirectTarget('//evil.example.com')).toBeNull();
   });
 
+  it('rejects paths the URL parser collapses to a protocol-relative target', () => {
+    // The URL parser removes dot segments, so each of these resolves to the
+    // path "//evil.example" while still reporting the current origin. The
+    // browser would resolve that path against the current scheme and host,
+    // sending the user off-origin.
+    expect(getSafeRedirectTarget('/.//evil.example.com/path')).toBeNull();
+    expect(getSafeRedirectTarget('/..//evil.example.com')).toBeNull();
+    expect(getSafeRedirectTarget('/././/evil.example.com')).toBeNull();
+    expect(getSafeRedirectTarget('/a/..//evil.example.com')).toBeNull();
+    expect(getSafeRedirectTarget('/%2e%2e//evil.example.com')).toBeNull();
+  });
+
   it('rejects cross-origin URLs', () => {
     expect(getSafeRedirectTarget('https://evil.example.com')).toBeNull();
     expect(getSafeRedirectTarget('https://evil.example.com/path')).toBeNull();

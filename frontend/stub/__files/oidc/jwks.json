@@ -1,0 +1,12 @@
+{
+  "keys": [
+    {
+      "kty": "RSA",
+      "use": "sig",
+      "alg": "RS256",
+      "kid": "mock-realm-key-1",
+      "n": "oHsGn9v3kUHGz9R3VftoqCsfrslNiTYiBWc3fa9nEE84-GhNpTg1BBfXuYYNSLIDAYnwIl9gnbIsDcBXObYola4cVdr0xgMKRL3Vxu2_br7gH6JZYJED9OratyAHaxNYAP5wzR1sNk-y1gA662qEiZ_IEyqnBbHe-_s2ZDsrpgkevPkzDIXaZYJpoH9RBnMvWaiKqq6-Y28TGER7de56GO9C1B6405ZM_u3R5w9rQMwfuxJGokGGqYSa5pe94_gsV5zDctZ4eiNdcUywgYnvqB5ImHLzNKAL4YAuZYTb1-n6pj2gqNdriuIrwVe-Hv6Z9RvTZorSdGLRw3claBpRJQ",
+      "e": "AQAB"
+    }
+  ]
+}

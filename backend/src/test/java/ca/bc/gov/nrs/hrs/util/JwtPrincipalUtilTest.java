@@ -30,80 +30,91 @@ class JwtPrincipalUtilTest {
 
   @ParameterizedTest(name = "For custom:idp_name {0} → JwtAuthenticationToken: {1}, Jwt: {2}")
   @CsvSource({
-    "ca.bc.gov.flnr.fam.dev, BCSC, BCSC",
+    "ca.bc.gov.flnr.fam.dev, CA.BC.GOV.FLNR.FAM.DEV, CA.BC.GOV.FLNR.FAM.DEV",
     "idir, IDIR, IDIR",
     "bceidbusiness, BCEIDBUSINESS, BCEIDBUSINESS",
     "'', '', ''"
   })
   @DisplayName("get provider")
   void shouldGetProvider(String idpName, String expectedTokenValue, String expectedJwtValue) {
-    Map<String, Object> claims = Map.of("custom:idp_name", idpName);
+    Map<String, Object> claims = Map.of("identity_provider", idpName);
 
     assertEquals(
         expectedTokenValue, JwtPrincipalUtil.getProvider(createJwtAuthenticationToken(claims)));
     assertEquals(expectedJwtValue, JwtPrincipalUtil.getProvider(createJwt(claims)));
   }
 
-  @ParameterizedTest(name = "For custom:idp_username {0} and custom:idp_name {1} userId is {2}")
+  @ParameterizedTest(name = "For idp username {0} and identity_provider {1} userId is {2}")
   @CsvSource({
-    "username, userid, ca.bc.gov.flnr.fam.dev, BCSC\\username",
+    "username, userid, ca.bc.gov.flnr.fam.dev, CA.BC.GOV.FLNR.FAM.DEV\\username",
     "username, userid, idir, IDIR\\username",
     "username, userid, bceidbusiness, BCEIDBUSINESS\\username",
-    "'', userid, ca.bc.gov.flnr.fam.dev, BCSC\\userid",
-    "'', userid, idir, IDIR\\userid",
-    "'', userid, bceidbusiness, BCEIDBUSINESS\\userid",
+    "'', userid, ca.bc.gov.flnr.fam.dev, CA.BC.GOV.FLNR.FAM.DEV\\USERID",
+    "'', userid, idir, IDIR\\USERID",
+    "'', userid, bceidbusiness, BCEIDBUSINESS\\USERID",
     "'', '','', ''"
   })
   @DisplayName("get userId returns userId prefixed with provider when userId is not blank")
   void shouldGetUserId(String idpUsername, String idpUserId, String idpName, String expected) {
-    Map<String, Object> claims =
-        Map.of(
-            "custom:idp_username", idpUsername,
-            "custom:idp_user_id", idpUserId,
-            "custom:idp_name", idpName);
+    Map<String, Object> claims = new HashMap<>();
+    claims.put("identity_provider", idpName);
+    if ("bceidbusiness".equals(idpName)) {
+      claims.put("bceid_username", idpUsername);
+      claims.put("bceid_user_guid", idpUserId);
+    } else {
+      claims.put("idir_username", idpUsername);
+      claims.put("idir_user_guid", idpUserId);
+    }
 
     assertEquals(expected, JwtPrincipalUtil.getUserId(createJwtAuthenticationToken(claims)));
     assertEquals(expected, JwtPrincipalUtil.getUserId(createJwt(claims)));
   }
 
   @ParameterizedTest(
-      name = "For custom:idp_username {0} and custom:idp_name {1} idp_username is {2}")
+      name = "For idp username {0} and identity_provider {1} idp_username is {2}")
   @CsvSource({
     "username, userid, ca.bc.gov.flnr.fam.dev, username",
     "username, userid, idir, username",
     "username, userid, bceidbusiness, username",
-    "'', userid, ca.bc.gov.flnr.fam.dev, userid",
-    "'', userid, idir, userid",
-    "'', userid, bceidbusiness, userid",
+    "'', userid, ca.bc.gov.flnr.fam.dev, ''",
+    "'', userid, idir, ''",
+    "'', userid, bceidbusiness, ''",
     "'', '','', ''"
   })
-  @DisplayName("get idpUserName returns userId prefixed with provider when userId is not blank")
+  @DisplayName("get idpUserName returns username when present")
   void shouldGetIdpUsername(String idpUsername, String idpUserId, String idpName, String expected) {
-    Map<String, Object> claims =
-        Map.of(
-            "custom:idp_username", idpUsername,
-            "custom:idp_user_id", idpUserId,
-            "custom:idp_name", idpName);
+    Map<String, Object> claims = new HashMap<>();
+    claims.put("identity_provider", idpName);
+    if ("bceidbusiness".equals(idpName)) {
+      claims.put("bceid_username", idpUsername);
+      claims.put("bceid_user_guid", idpUserId);
+    } else {
+      claims.put("idir_username", idpUsername);
+      claims.put("idir_user_guid", idpUserId);
+    }
 
     assertEquals(expected, JwtPrincipalUtil.getIdpUsername(createJwtAuthenticationToken(claims)));
     assertEquals(expected, JwtPrincipalUtil.getIdpUsername(createJwt(claims)));
   }
 
-  @ParameterizedTest(name = "For custom:idp_username {0} and custom:idp_name {1} provider is {2}")
+  @ParameterizedTest(name = "For identity_provider {2} provider is {3}")
   @CsvSource({
-    "username, userid, ca.bc.gov.flnr.fam.dev, BCSC",
     "username, userid, idir, IDIR",
     "username, userid, bceidbusiness, BUSINESS_BCEID",
     "'', '','', ''"
   })
-  @DisplayName("get userId returns userId prefixed with provider when userId is not blank")
+  @DisplayName("getIdentityProvider resolves SSO identity providers")
   void shouldGetIdentityProvider(
       String idpUsername, String idpUserId, String idpName, String expected) {
-    Map<String, Object> claims =
-        Map.of(
-            "custom:idp_username", idpUsername,
-            "custom:idp_user_id", idpUserId,
-            "custom:idp_name", idpName);
+    Map<String, Object> claims = new HashMap<>();
+    claims.put("identity_provider", idpName);
+    if ("bceidbusiness".equals(idpName)) {
+      claims.put("bceid_username", idpUsername);
+      claims.put("bceid_user_guid", idpUserId);
+    } else {
+      claims.put("idir_username", idpUsername);
+      claims.put("idir_user_guid", idpUserId);
+    }
 
     if (StringUtils.isBlank(expected)) {
       assertThrows(
@@ -127,7 +138,7 @@ class JwtPrincipalUtilTest {
   @ValueSource(strings = {"businessId", ""})
   @DisplayName("get businessId")
   void shouldGetBusinessId(String value) {
-    Map<String, Object> claims = Map.of("custom:idp_business_id", value);
+    Map<String, Object> claims = Map.of("bceid_business_guid", value);
 
     assertEquals(value, JwtPrincipalUtil.getBusinessId(createJwtAuthenticationToken(claims)));
     assertEquals(value, JwtPrincipalUtil.getBusinessId(createJwt(claims)));
@@ -137,7 +148,7 @@ class JwtPrincipalUtilTest {
   @ValueSource(strings = {"The Business Name", ""})
   @DisplayName("get businessName")
   void shouldGetBusinessName(String value) {
-    Map<String, Object> claims = Map.of("custom:idp_business_name", value);
+    Map<String, Object> claims = Map.of("bceid_business_name", value);
 
     assertEquals(value, JwtPrincipalUtil.getBusinessName(createJwtAuthenticationToken(claims)));
     assertEquals(value, JwtPrincipalUtil.getBusinessName(createJwt(claims)));
@@ -175,8 +186,8 @@ class JwtPrincipalUtilTest {
         Map.of(
             "given_name", givenName,
             "family_name", familyName,
-            "custom:idp_name", idpName,
-            "custom:idp_display_name", displayName);
+            "identity_provider", idpName,
+            "display_name", displayName);
 
     assertEquals(expected, JwtPrincipalUtil.getName(createJwtAuthenticationToken(claims)));
     assertEquals(expected, JwtPrincipalUtil.getName(createJwt(claims)));
@@ -204,8 +215,8 @@ class JwtPrincipalUtilTest {
         Map.of(
             "given_name", givenName,
             "family_name", familyName,
-            "custom:idp_name", idpName,
-            "custom:idp_display_name", displayName);
+            "identity_provider", idpName,
+            "display_name", displayName);
 
     assertEquals(expected, JwtPrincipalUtil.getLastName(createJwtAuthenticationToken(claims)));
     assertEquals(expected, JwtPrincipalUtil.getLastName(createJwt(claims)));
@@ -233,8 +244,8 @@ class JwtPrincipalUtilTest {
         Map.of(
             "given_name", givenName,
             "family_name", familyName,
-            "custom:idp_name", idpName,
-            "custom:idp_display_name", displayName);
+            "identity_provider", idpName,
+            "display_name", displayName);
 
     assertEquals(expected, JwtPrincipalUtil.getFirstName(createJwtAuthenticationToken(claims)));
     assertEquals(expected, JwtPrincipalUtil.getFirstName(createJwt(claims)));
@@ -262,8 +273,8 @@ class JwtPrincipalUtilTest {
         Map.of(
             "given_name", givenName,
             "family_name", familyName,
-            "custom:idp_name", idpName,
-            "custom:idp_display_name", displayName);
+            "identity_provider", idpName,
+            "display_name", displayName);
 
     assertEquals(expected, JwtPrincipalUtil.getDisplayName(createJwtAuthenticationToken(claims)));
     assertEquals(expected, JwtPrincipalUtil.getDisplayName(createJwt(claims)));
@@ -275,7 +286,7 @@ class JwtPrincipalUtilTest {
 
     Map<String, Object> claims =
         Map.of(
-            "cognito:groups",
+            "client_roles",
             List.of("Viewer_00010040", "Submitter_00012120", "Admin", "District"));
 
     Map<Role, List<String>> result =
@@ -362,12 +373,12 @@ class JwtPrincipalUtilTest {
 
   private static Stream<Arguments> provideGroupsTestData() {
     return Stream.of(
-        Arguments.of(Map.of("cognito:groups", List.of("CLIENT_ADMIN")), Set.of("CLIENT_ADMIN")),
-        Arguments.of(Map.of("cognito:groups", List.of()), Set.of()),
+        Arguments.of(Map.of("client_roles", List.of("CLIENT_ADMIN")), Set.of("CLIENT_ADMIN")),
+        Arguments.of(Map.of("client_roles", List.of()), Set.of()),
         Arguments.of(
             new HashMap<>() {
               {
-                put("cognito:groups", null);
+                put("client_roles", null);
               }
             },
             Set.of()),
@@ -380,25 +391,25 @@ class JwtPrincipalUtilTest {
         Arguments.argumentSet(
             "Concrete role I have",
             Map.of(
-                "cognito:groups",
+                "client_roles",
                 List.of("Viewer_00012120", "Submitter_00012120", "Area", "Admin")),
             Role.AREA,
             true),
         Arguments.argumentSet(
             "Concrete role I don't have",
-            Map.of("cognito:groups", List.of("Submitter_00012120", "Area", "Admin")),
+            Map.of("client_roles", List.of("Submitter_00012120", "Area", "Admin")),
             Role.DISTRICT,
             false),
         Arguments.argumentSet(
             "Abstract role I have",
             Map.of(
-                "cognito:groups",
+                "client_roles",
                 List.of("Viewer_00000111", "Submitter_00012120", "Area", "Admin")),
             Role.VIEWER,
             false),
         Arguments.argumentSet(
             "Abstract role I don't have",
-            Map.of("cognito:groups", List.of("Viewer_00010040", "District")),
+            Map.of("client_roles", List.of("Viewer_00010040", "District")),
             Role.SUBMITTER,
             false));
   }
@@ -408,35 +419,35 @@ class JwtPrincipalUtilTest {
         Arguments.argumentSet(
             "Concrete role I have for client 00012120",
             Map.of(
-                "cognito:groups",
+                "client_roles",
                 List.of("Viewer_00012120", "Submitter_00012120", "Approver_00010040", "Admin")),
             Role.ADMIN,
             "00012120",
             false),
         Arguments.argumentSet(
             "Concrete role I don't have for client 00012120",
-            Map.of("cognito:groups", List.of("Submitter_00012120", "District", "Admin")),
+            Map.of("client_roles", List.of("Submitter_00012120", "District", "Admin")),
             Role.DISTRICT,
             "00012120",
             false),
         Arguments.argumentSet(
             "Abstract role I have for client 00000111",
             Map.of(
-                "cognito:groups",
+                "client_roles",
                 List.of("Viewer_00000111", "Submitter_00012120", "Approver_00010040", "Admin")),
             Role.VIEWER,
             "00000111",
             true),
         Arguments.argumentSet(
             "Abstract role I don't have for client 00000111",
-            Map.of("cognito:groups", List.of("Submitter_00012120", "Approver_00010040")),
+            Map.of("client_roles", List.of("Submitter_00012120", "Approver_00010040")),
             Role.VIEWER,
             "00000111",
             false),
         Arguments.argumentSet(
             "Abstract role I have for client 00000112 that I don't have",
             Map.of(
-                "cognito:groups",
+                "client_roles",
                 List.of("Viewer_00000111", "Submitter_00012120", "Approver_00010040", "Admin")),
             Role.VIEWER,
             "00000112",
@@ -446,16 +457,16 @@ class JwtPrincipalUtilTest {
   private static Stream<Arguments> clients() {
     return Stream.of(
         Arguments.argumentSet(
-            "Only concrete roles", Map.of("cognito:groups", List.of("District")), List.of()),
+            "Only concrete roles", Map.of("client_roles", List.of("District")), List.of()),
         Arguments.argumentSet(
             "Abstract with clients in all",
             Map.of(
-                "cognito:groups",
+                "client_roles",
                 List.of("Submitter_00012120", "Viewer_00010040", "Viewer_00000111")),
             List.of("00010040", "00012120", "00000111")),
         Arguments.argumentSet(
             "Abstract with clients in some",
-            Map.of("cognito:groups", List.of("Submitter_00012120", "Viewer", "Submitter_00000111")),
+            Map.of("client_roles", List.of("Submitter_00012120", "Viewer", "Submitter_00000111")),
             List.of("00012120", "00000111")));
   }
 }

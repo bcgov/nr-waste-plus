@@ -402,9 +402,8 @@ class ResourceScopeGuardTest {
     }
 
     @Test
-    @DisplayName("should extract district from custom claims")
-    void extractsDistrictFromCustomClaims() {
-      mockPostgresReportingUnit(CLIENT_IN_SCOPE, "DCC");
+    @DisplayName("should not extract district from legacy custom claims in SSO-only mode")
+    void ignoresLegacyCustomDistrictClaims() {
       Jwt baseJwt =
           WithMockJwtSecurityContextFactory.createJwt(
               "district_user",
@@ -412,7 +411,6 @@ class ResourceScopeGuardTest {
               "idir",
               "District, User",
               "district@idir.ca");
-      // Add custom claim
       Jwt customClaimJwt =
           Jwt.withTokenValue(baseJwt.getTokenValue())
               .headers(h -> h.putAll(baseJwt.getHeaders()))
@@ -423,9 +421,7 @@ class ResourceScopeGuardTest {
               .build();
 
       Set<String> districts = guard.extractAssignedDistricts(customClaimJwt);
-      assertThat(districts).contains("DCC");
-
-      assertThatCode(() -> guard.verify(customClaimJwt, RU_ID, "GET")).doesNotThrowAnyException();
+      assertThat(districts).isEmpty();
     }
   }
 
@@ -486,7 +482,7 @@ class ResourceScopeGuardTest {
           Jwt.withTokenValue("token")
               .header("alg", "none")
               .subject("user-no-idp")
-              .claim("cognito:groups", List.of("WASTE_PLUS_ADMIN"))
+              .claim("client_roles", List.of("WASTE_PLUS_ADMIN"))
               .build();
 
       assertThatThrownBy(() -> guard.verify(jwt, RU_ID, "GET"))
