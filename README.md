@@ -67,9 +67,9 @@ docker compose up -d database legacydb legacyflyway minio minio-init
 ```
 
 This starts dependencies only; each module guide documents its application
-commands and test setup. The Compose database service uses the pinned
+commands and test setup. The Compose database service uses the versioned
 [`postgis/postgis:19-3.7-alpine`](https://hub.docker.com/r/postgis/postgis)
-image (PostgreSQL 19 with PostGIS).
+image tag (PostgreSQL 19 with PostGIS, amd64-only upstream).
 
 ## Repository checks
 
