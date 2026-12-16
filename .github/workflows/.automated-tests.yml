@@ -83,12 +83,13 @@ jobs:
         env:
           IDIR_USERNAME: ${{ secrets.IDIR_CSS_USERNAME }}
           IDIR_PASSWORD: ${{ secrets.IDIR_CSS_PASSWORD }}
+          IDIR_TOTP_SECRET: ${{ secrets.IDIR_CSS_TOTP_SECRET }}
           BCEID_USERNAME: ${{ secrets.BCEID_UAT_USERNAME2 }}
           BCEID_PASSWORD: ${{ secrets.BCEID_UAT_PASSWORD2 }}
         run: |
           set -euo pipefail
 
-          for credential in IDIR_USERNAME IDIR_PASSWORD BCEID_USERNAME BCEID_PASSWORD; do
+          for credential in IDIR_USERNAME IDIR_PASSWORD IDIR_TOTP_SECRET BCEID_USERNAME BCEID_PASSWORD; do
             if [ -n "${!credential:-}" ]; then
               echo "${credential}: present"
             else
