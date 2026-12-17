@@ -24,8 +24,12 @@ jobs:
         env:
           BASE_BUCKET: ${{ secrets.OBJECT_STORAGE_BUCKET || 'nr-waste' }}
         run: |
-          echo "url=${{ github.event.repository.name }}-$((${{ github.event.number }} % 50))-frontend.apps.silver.devops.gov.bc.ca" >> $GITHUB_OUTPUT
-          echo "url=${{ github.event.repository.name }}-$((${{ github.event.number }} % 50))-frontend.apps.silver.devops.gov.bc.ca"
+          # The full PR number, matching the backend host. The old modulo-50
+          # formula was only needed while every preview URL had to be
+          # registered with Cognito; CSS's DEV wildcard removed that need and
+          # the formula made different PRs share one host.
+          echo "url=${{ github.event.repository.name }}-${{ github.event.number }}-frontend.apps.silver.devops.gov.bc.ca" >> $GITHUB_OUTPUT
+          echo "url=${{ github.event.repository.name }}-${{ github.event.number }}-frontend.apps.silver.devops.gov.bc.ca"
           # Reusable-workflow `with:` inputs cannot read the secrets context,
           # so the per-PR bucket is resolved here and passed as an output.
           # The bucket base must not be a secret: the runner drops any output
