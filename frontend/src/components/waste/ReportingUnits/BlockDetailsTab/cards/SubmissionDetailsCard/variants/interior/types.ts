@@ -40,6 +40,7 @@ export interface InteriorSubmissionDetailsFormProps {
   readonly becZones: readonly CodeDescriptionDto[];
   readonly becSubzoneVariants: readonly InteriorBecSubzoneVariantOption[];
   readonly districtAverageCriteria: readonly CodeDescriptionDto[];
+  readonly districtAverageCriteriaLoading?: boolean;
   readonly onAddSecondaryTimberMark?: () => void;
   readonly onAddRoadPermitTimberMark?: () => void;
 }

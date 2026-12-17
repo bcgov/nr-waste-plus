@@ -34,6 +34,7 @@ export interface CoastSubmissionDetailsFormProps {
   readonly harvestStatuses: readonly CodeDescriptionDto[];
   readonly maturityOptions: readonly CodeDescriptionDto[];
   readonly districtAverageCriteria: readonly CodeDescriptionDto[];
+  readonly districtAverageCriteriaLoading?: boolean;
   readonly onAddSecondaryTimberMark?: () => void;
   readonly onAddRoadPermitTimberMark?: () => void;
 }

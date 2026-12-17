@@ -35,6 +35,7 @@ export interface SubmissionDetailsCardProps {
   readonly becSubzoneVariants: readonly InteriorBecSubzoneVariantOption[];
   readonly maturityOptions: readonly CodeDescriptionDto[];
   readonly districtAverageCriteria: readonly CodeDescriptionDto[];
+  readonly districtAverageCriteriaLoading?: boolean;
   readonly onAddSecondaryTimberMark?: () => void;
   readonly onAddRoadPermitTimberMark?: () => void;
 }
@@ -53,6 +54,7 @@ const SubmissionDetailsCard: FC<SubmissionDetailsCardProps> = ({
   becSubzoneVariants,
   maturityOptions,
   districtAverageCriteria,
+  districtAverageCriteriaLoading,
   onAddSecondaryTimberMark,
   onAddRoadPermitTimberMark,
 }) => {
@@ -64,6 +66,7 @@ const SubmissionDetailsCard: FC<SubmissionDetailsCardProps> = ({
         harvestStatuses={harvestStatuses}
         maturityOptions={maturityOptions}
         districtAverageCriteria={districtAverageCriteria}
+        districtAverageCriteriaLoading={districtAverageCriteriaLoading}
         onAddSecondaryTimberMark={onAddSecondaryTimberMark}
         onAddRoadPermitTimberMark={onAddRoadPermitTimberMark}
       />
@@ -78,6 +81,7 @@ const SubmissionDetailsCard: FC<SubmissionDetailsCardProps> = ({
       becZones={becZones}
       becSubzoneVariants={becSubzoneVariants}
       districtAverageCriteria={districtAverageCriteria}
+      districtAverageCriteriaLoading={districtAverageCriteriaLoading}
       onAddSecondaryTimberMark={onAddSecondaryTimberMark}
       onAddRoadPermitTimberMark={onAddRoadPermitTimberMark}
     />

@@ -14,9 +14,10 @@ type Props = {
   form: any;
   id: string;
   options: readonly CodeDescriptionDto[];
+  isLoading?: boolean;
 };
 
-const DistrictAverageCriteriaField = ({ form, id, options }: Props) => (
+const DistrictAverageCriteriaField = ({ form, id, options, isLoading }: Props) => (
   <Column max={16} xlg={16} lg={16} md={8} sm={4}>
     <form.Field
       name="districtAverageCriteriaCodes"
@@ -45,6 +46,7 @@ const DistrictAverageCriteriaField = ({ form, id, options }: Props) => (
             }}
             invalid={Boolean(invalidText)}
             invalidText={invalidText}
+            showSkeleton={isLoading}
           />
         );
       }}

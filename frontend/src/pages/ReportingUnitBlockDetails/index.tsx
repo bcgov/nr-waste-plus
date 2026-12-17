@@ -120,9 +120,10 @@ const ReportingUnitBlockDetailsPage: FC = () => {
   const { data: maturityOptions = [] } = useMaturityTypeCodesQuery({
     notificationTarget: EVENT_TARGET,
   });
-  const { data: districtAverageCriteria = [] } = useDistrictAverageCriteriaCodesQuery({
-    notificationTarget: EVENT_TARGET,
-  });
+  const { data: districtAverageCriteria = [], isLoading: isCriteriaLoading } =
+    useDistrictAverageCriteriaCodesQuery({
+      notificationTarget: EVENT_TARGET,
+    });
 
   const isLoading = isRuLoading || isBlockLoading;
   // The block query alone decides whether the page renders its not-found state;
@@ -333,6 +334,7 @@ const ReportingUnitBlockDetailsPage: FC = () => {
                 becSubzoneVariants={[]}
                 maturityOptions={maturityOptions}
                 districtAverageCriteria={districtAverageCriteria}
+                districtAverageCriteriaLoading={isCriteriaLoading}
                 wasteAssessmentArea={
                   blockData.wasteAssessmentAreaSummary
                     ? {
