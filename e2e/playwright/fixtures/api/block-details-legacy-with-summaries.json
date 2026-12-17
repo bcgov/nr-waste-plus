@@ -1,0 +1,40 @@
+{
+  "blockType": "DISTRICT_AVERAGE",
+  "revision": 1,
+  "wasteAssessmentAreaSummary": {
+    "primary": {
+      "timberMarkId": "TM-PRIMARY",
+      "netWasteAreaHa": null
+    },
+    "secondary": [
+      {
+        "timberMarkId": "TM-SEC",
+        "netWasteAreaHa": 1.23
+      }
+    ],
+    "totalNetWasteAreaHa": 1.23
+  },
+  "districtAverageVolumesSummary": {
+    "rows": [
+      {
+        "populationType": "Dispersed",
+        "wasteType": "Roadside",
+        "harvestMethodCode": "Ground Skid",
+        "assessmentMethod": "Ocular Estimate",
+        "wasteLevel": "Stratum",
+        "netWasteAreaHa": 2.5,
+        "totalBillableVolumeM3": null,
+        "totalCutControlVolumeM3": null
+      }
+    ],
+    "totals": {
+      "totalBillableVolumeM3": 0,
+      "totalCutControlVolumeM3": 0
+    }
+  },
+  "id": 12,
+  "reportingUnitId": 1000000001,
+  "draft": false,
+  "isLegacy": true,
+  "plcDate": "2024-05-01"
+}
