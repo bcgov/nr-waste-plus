@@ -58,6 +58,10 @@ describe('ReportingUnitService block endpoints', () => {
       plcDate: '2026-01-15',
       revision: 0,
       isLegacy: false,
+      licenseNumber: 'A00123',
+      cuttingPermit: '75',
+      timberMark: '75/1AD',
+      updatedAt: '2026-01-15T10:30:00Z',
     };
     const doRequest = vi.fn().mockReturnValue(Promise.resolve(response));
     Object.defineProperty(service, 'doRequest', { value: doRequest });

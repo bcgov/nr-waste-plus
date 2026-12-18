@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { DateTime } from 'luxon';
 
 import { setupAppShellMocks } from '@/config/tests/app.setup';
 import { mockJwt } from '@/config/tests/auth.helper';
@@ -33,6 +34,10 @@ const blockDetailsPayload = {
   plcDate: null,
   revision: 1,
   isLegacy: false,
+  licenseNumber: 'A00123',
+  cuttingPermit: '75',
+  timberMark: '75/1AD',
+  updatedAt: '2026-01-15T10:30:00Z',
   wasteAssessmentAreaSummary: {
     primary: {
       timberMarkId: 'TM-PRIMARY',
@@ -125,7 +130,15 @@ test.describe('Reporting Unit Block Details', () => {
     await expect(page.getByTestId('card-item-content-sampling-option')).toHaveText(
       'DA - District Average',
     );
-    await expect(page.getByTestId('card-item-content-created-on')).toHaveText('-');
+    await expect(page.getByTestId('card-item-content-licence-no.')).toHaveText('A00123');
+    await expect(page.getByTestId('card-item-content-cutting-permit')).toHaveText('75');
+    await expect(page.getByTestId('card-item-content-timber-mark')).toHaveText('75/1AD');
+    await expect(page.getByTestId('card-item-content-survey-date')).toHaveText('-');
+    await expect(page.getByTestId('card-item-content-fta-status')).toHaveText('-');
+    await expect(page.getByTestId('card-item-content-last-updated')).toHaveText(
+      DateTime.fromISO('2026-01-15T10:30:00Z').toFormat('DD'),
+    );
+    await expect(page.getByText('Created on')).toHaveCount(0);
 
     const wasteAssessmentCard = page.getByRole('region', {
       name: 'Waste assessment area summary',

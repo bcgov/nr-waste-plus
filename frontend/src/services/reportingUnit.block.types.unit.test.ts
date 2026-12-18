@@ -134,6 +134,67 @@ describe('reporting-unit block contracts', () => {
     });
   });
 
+  it('shouldParseBlockDetailsIdentityAndUpdateFields', () => {
+    const details = {
+      id: 12,
+      reportingUnitId: 468,
+      blockType: 'DISTRICT_AVERAGE',
+      draft: true,
+      plcDate: null,
+      revision: 1,
+      isLegacy: false,
+      licenseNumber: 'A00123',
+      cuttingPermit: '75',
+      timberMark: '75/1AD',
+      updatedAt: '2026-01-15T10:30:00Z',
+    };
+
+    expect(blockDetailsSchema.parse(details)).toMatchObject({
+      licenseNumber: 'A00123',
+      cuttingPermit: '75',
+      timberMark: '75/1AD',
+      updatedAt: '2026-01-15T10:30:00Z',
+    });
+  });
+
+  it('shouldAcceptBlockDetailsWithNullIdentityFields', () => {
+    const details = {
+      id: 12,
+      reportingUnitId: 468,
+      blockType: 'DISTRICT_AVERAGE',
+      draft: false,
+      plcDate: null,
+      revision: null,
+      isLegacy: true,
+      licenseNumber: null,
+      cuttingPermit: null,
+      timberMark: null,
+      updatedAt: null,
+    };
+
+    expect(blockDetailsSchema.parse(details)).toMatchObject({
+      licenseNumber: null,
+      cuttingPermit: null,
+      timberMark: null,
+      updatedAt: null,
+    });
+  });
+
+  it('shouldRejectBlockDetailsWithNonIsoUpdatedAt', () => {
+    expect(() =>
+      blockDetailsSchema.parse({
+        id: 12,
+        reportingUnitId: 468,
+        blockType: 'DISTRICT_AVERAGE',
+        draft: true,
+        plcDate: null,
+        revision: 1,
+        isLegacy: false,
+        updatedAt: '15/01/2026 10:30',
+      }),
+    ).toThrow();
+  });
+
   it('shouldParseBlockDetailsWithDistrictAverageVolumesSummary', () => {
     const details = {
       id: 12,

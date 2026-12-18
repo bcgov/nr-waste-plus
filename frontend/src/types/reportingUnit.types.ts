@@ -202,6 +202,14 @@ export const blockDetailsSchema = z.looseObject({
   plcDate: z.iso.date().nullable(),
   revision: z.nullable(z.int()),
   isLegacy: z.boolean(),
+  /** Forest licence (file) number from the primary block mark; null when unavailable. */
+  licenseNumber: z.string().nullable().optional(),
+  /** Cutting permit identifier from the primary block mark; null when unavailable. */
+  cuttingPermit: z.string().nullable().optional(),
+  /** Timber mark identifier from the primary block mark; null when unavailable. */
+  timberMark: z.string().nullable().optional(),
+  /** Java `Instant` serialized as an ISO-8601 UTC datetime; null for legacy blocks. */
+  updatedAt: z.iso.datetime().nullable().optional(),
   secondaryTimberMarks: z.array(blockMarkDetailSchema).optional().default([]),
   roadPermitTimberMarks: z.array(blockMarkDetailSchema).optional().default([]),
   wasteAssessmentAreaSummary: wasteAssessmentAreaSummarySchema.nullish(),

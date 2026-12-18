@@ -1,5 +1,6 @@
 import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { DateTime } from 'luxon';
 import { act as reactAct, useReducer } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -67,6 +68,10 @@ const defaultBlockData = {
   plcDate: '2026-01-15',
   revision: 0,
   isLegacy: false,
+  licenseNumber: 'A00123',
+  cuttingPermit: '75',
+  timberMark: '75/1AD',
+  updatedAt: '2026-01-15T10:30:00Z',
 };
 
 type QueryResult = Partial<ReturnType<typeof useReportingUnitDetailsQuery>>;
@@ -195,7 +200,15 @@ describe('ReportingUnitBlockDetailsPage', () => {
       expect(screen.getByTestId('card-item-content-sampling-option').textContent).toBe(
         'DA - District Average',
       );
-      expect(screen.getByTestId('card-item-content-created-on').textContent).toBe('-');
+      expect(screen.getByTestId('card-item-content-licence-no.').textContent).toBe('A00123');
+      expect(screen.getByTestId('card-item-content-cutting-permit').textContent).toBe('75');
+      expect(screen.getByTestId('card-item-content-timber-mark').textContent).toBe('75/1AD');
+      expect(screen.getByTestId('card-item-content-survey-date').textContent).toBe('-');
+      expect(screen.getByTestId('card-item-content-fta-status').textContent).toBe('-');
+      expect(screen.getByTestId('card-item-content-last-updated').textContent).toBe(
+        DateTime.fromISO('2026-01-15T10:30:00Z').toFormat('DD'),
+      );
+      expect(screen.queryByText('Created on')).toBeNull();
     });
 
     it('shouldRenderNoEditableInputs', async () => {

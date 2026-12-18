@@ -291,7 +291,7 @@ const ReportingUnitBlockDetailsPage: FC = () => {
       </Column>
       <Column lg={16} md={8} sm={4} className="rublock-column__summary">
         {data && !isRuSummaryUnavailable ? (
-          <BlockDetailsSummary data={data} />
+          <BlockDetailsSummary data={data} blockDetails={blockData} />
         ) : (
           <EmptySection
             className="initial-empty-section"
