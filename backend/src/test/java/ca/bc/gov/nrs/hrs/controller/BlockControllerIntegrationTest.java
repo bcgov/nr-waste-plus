@@ -279,7 +279,13 @@ class BlockControllerIntegrationTest extends AbstractTestContainerIntegrationTes
         .andExpect(jsonPath("$.draft").value(true))
         .andExpect(jsonPath("$.plcDate").value("2026-01-15"))
         .andExpect(jsonPath("$.revision").value(0))
-        .andExpect(jsonPath("$.isLegacy").value(false));
+        .andExpect(jsonPath("$.isLegacy").value(false))
+        // No PRIMARY block mark is seeded for this block, so the identity
+        // fields stay empty while the audit timestamp is always present.
+        .andExpect(jsonPath("$.licenseNumber").isEmpty())
+        .andExpect(jsonPath("$.cuttingPermit").isEmpty())
+        .andExpect(jsonPath("$.timberMark").isEmpty())
+        .andExpect(jsonPath("$.updatedAt").isNotEmpty());
   }
 
   @Test
@@ -308,7 +314,13 @@ class BlockControllerIntegrationTest extends AbstractTestContainerIntegrationTes
         .andExpect(jsonPath("$.draft").value(true))
         .andExpect(jsonPath("$.plcDate").value(LocalDate.now().minusDays(1).toString()))
         .andExpect(jsonPath("$.revision").isEmpty())
-        .andExpect(jsonPath("$.isLegacy").value(true));
+        .andExpect(jsonPath("$.isLegacy").value(true))
+        // Identity values come from the legacy block-list row; a legacy block
+        // has no audit update timestamp.
+        .andExpect(jsonPath("$.licenseNumber").value("FILE-LEG"))
+        .andExpect(jsonPath("$.cuttingPermit").value("CP-LEG"))
+        .andExpect(jsonPath("$.timberMark").value("TM-LEG"))
+        .andExpect(jsonPath("$.updatedAt").isEmpty());
   }
 
   @Test
