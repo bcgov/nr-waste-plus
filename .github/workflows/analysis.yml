@@ -51,6 +51,8 @@ jobs:
     runs-on: ubuntu-26.04
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || '' }}
       - name: Run Trivy vulnerability scanner in repo mode
         uses: aquasecurity/trivy-action@ed142fd0673e97e23eac54620cfb913e5ce36c25 # v0.36.0
         with:
@@ -62,7 +64,18 @@ jobs:
           severity: "CRITICAL,HIGH"
           skip-files: "frontend/stub/__files/oidc/session-bceid.json,frontend/stub/__files/oidc/session-idir.json,frontend/stub/__files/oidc/token-bceid.json,frontend/stub/__files/oidc/token-idir.json"
 
+      # PR uploads must target the branch head ref so retries and merge-ref recalculations do not orphan the scan.
+      - name: Upload Trivy scan results to GitHub Security tab (PR)
+        if: always() && github.event_name == 'pull_request'
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: "trivy-results.sarif"
+          ref: refs/pull/${{ github.event.pull_request.number }}/head
+          sha: ${{ github.event.pull_request.head.sha }}
+
+      # Push / schedule / workflow_dispatch on main use default ambient ref and sha.
       - name: Upload Trivy scan results to GitHub Security tab
+        if: always() && github.event_name != 'pull_request'
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: "trivy-results.sarif"
@@ -79,6 +92,8 @@ jobs:
         folder: [frontend, e2e]
     steps:
       - uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.pull_request.head.sha || '' }}
       - name: Setup Node.js
         uses: actions/setup-node@v7
         with:
@@ -119,7 +134,19 @@ jobs:
               ) else . end)
             )
           ' "$FILE" > "${FILE}.fixed" && mv "${FILE}.fixed" "$FILE"
+      # PR uploads must target the branch head ref so retries and merge-ref recalculations do not orphan the scan.
+      - name: Upload SARIF to GitHub Security tab (PR)
+        if: github.event_name == 'pull_request'
+        uses: github/codeql-action/upload-sarif@v4
+        with:
+          sarif_file: ${{ steps.locate.outputs.path }}
+          category: "cve-lite-${{ matrix.folder }}"
+          ref: refs/pull/${{ github.event.pull_request.number }}/head
+          sha: ${{ github.event.pull_request.head.sha }}
+
+      # Push / schedule / workflow_dispatch on main use default ambient ref and sha.
       - name: Upload SARIF to GitHub Security tab
+        if: github.event_name != 'pull_request'
         uses: github/codeql-action/upload-sarif@v4
         with:
           sarif_file: ${{ steps.locate.outputs.path }}
