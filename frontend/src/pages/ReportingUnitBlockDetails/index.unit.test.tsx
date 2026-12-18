@@ -1,9 +1,17 @@
-import { act, screen, waitFor } from '@testing-library/react';
+import { act, screen, waitFor, within } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { DateTime } from 'luxon';
 import { act as reactAct, useReducer } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { useBlockDetailsQuery, useReportingUnitDetailsQuery } from '@/config/react-query/hooks';
+import { PILE_BURN_QUESTION } from '@/components/waste/ReportingUnits/BlockDetailsTab/cards/AdditionalRequirementsCard';
+import {
+  useBlockDetailsQuery,
+  useDistrictAverageCriteriaCodesQuery,
+  useHarvestStatusCodesQuery,
+  useMaturityTypeCodesQuery,
+  useReportingUnitDetailsQuery,
+} from '@/config/react-query/hooks';
 import { renderWithApp } from '@/config/tests/renderWithApp';
 import { SKELETON_DELAY_MS } from '@/hooks/useDelayedFlag';
 import { sendEvent } from '@/hooks/useNotificationEvents/eventHandler';
@@ -26,6 +34,9 @@ vi.mock('@/config/react-query/hooks', async (importOriginal) => {
     ...actual,
     useReportingUnitDetailsQuery: vi.fn(),
     useBlockDetailsQuery: vi.fn(),
+    useDistrictAverageCriteriaCodesQuery: vi.fn(),
+    useHarvestStatusCodesQuery: vi.fn(),
+    useMaturityTypeCodesQuery: vi.fn(),
   };
 });
 
@@ -57,6 +68,10 @@ const defaultBlockData = {
   plcDate: '2026-01-15',
   revision: 0,
   isLegacy: false,
+  licenseNumber: 'A00123',
+  cuttingPermit: '75',
+  timberMark: '75/1AD',
+  updatedAt: '2026-01-15T10:30:00Z',
 };
 
 type QueryResult = Partial<ReturnType<typeof useReportingUnitDetailsQuery>>;
@@ -83,6 +98,21 @@ function mockBlockQuery(result: BlockQueryResult) {
   } as ReturnType<typeof useBlockDetailsQuery>);
 }
 
+function mockCodeQueries() {
+  vi.mocked(useHarvestStatusCodesQuery).mockReturnValue({
+    data: [
+      { code: 'COM', description: 'Complete' },
+      { code: 'INC', description: 'Incomplete' },
+    ],
+  } as ReturnType<typeof useHarvestStatusCodesQuery>);
+  vi.mocked(useMaturityTypeCodesQuery).mockReturnValue({
+    data: [{ code: 'IM', description: 'Immature' }],
+  } as ReturnType<typeof useMaturityTypeCodesQuery>);
+  vi.mocked(useDistrictAverageCriteriaCodesQuery).mockReturnValue({
+    data: [{ code: '1', description: 'Criterion 1', areas: [] }],
+  } as ReturnType<typeof useDistrictAverageCriteriaCodesQuery>);
+}
+
 /**
  * Renders the page and flushes the in-memory router's initial load so the
  * route component is mounted before assertions run.
@@ -104,6 +134,7 @@ describe('ReportingUnitBlockDetailsPage', () => {
     mockParams = { ruId: '468', blockId: '12' };
     mockQuery({ data: defaultData });
     mockBlockQuery({ data: defaultBlockData });
+    mockCodeQueries();
   });
 
   afterEach(() => {
@@ -169,7 +200,15 @@ describe('ReportingUnitBlockDetailsPage', () => {
       expect(screen.getByTestId('card-item-content-sampling-option').textContent).toBe(
         'DA - District Average',
       );
-      expect(screen.getByTestId('card-item-content-created-on').textContent).toBe('-');
+      expect(screen.getByTestId('card-item-content-licence-no.').textContent).toBe('A00123');
+      expect(screen.getByTestId('card-item-content-cutting-permit').textContent).toBe('75');
+      expect(screen.getByTestId('card-item-content-timber-mark').textContent).toBe('75/1AD');
+      expect(screen.getByTestId('card-item-content-survey-date').textContent).toBe('-');
+      expect(screen.getByTestId('card-item-content-fta-status').textContent).toBe('-');
+      expect(screen.getByTestId('card-item-content-last-updated').textContent).toBe(
+        DateTime.fromISO('2026-01-15T10:30:00Z').toFormat('DD'),
+      );
+      expect(screen.queryByText('Created on')).toBeNull();
     });
 
     it('shouldRenderNoEditableInputs', async () => {
@@ -434,6 +473,29 @@ describe('ReportingUnitBlockDetailsPage', () => {
     });
   });
 
+  describe('card-local state across blocks', () => {
+    it('shouldResetAdditionalRequirementsAnswers_whenRouteMovesToAnotherBlockWithoutRemount', async () => {
+      const user = userEvent.setup();
+      await renderPage();
+
+      await user.click(screen.getByRole('switch', { name: PILE_BURN_QUESTION }));
+      expect(
+        screen.getByRole('switch', { name: PILE_BURN_QUESTION }).getAttribute('aria-checked'),
+      ).toBe('true');
+
+      // Block 13 is cached, so the route change renders without a loading state and the
+      // page instance stays mounted. Tab changes re-render the page with the new params.
+      mockParams = { ruId: '468', blockId: '13' };
+      await user.click(screen.getByRole('tab', { name: 'Attachments' }));
+      await user.click(screen.getByRole('tab', { name: 'Block details' }));
+
+      expect(screen.getByRole('heading', { level: 1 }).textContent).toBe('Block ID 13');
+      expect(
+        screen.getByRole('switch', { name: PILE_BURN_QUESTION }).getAttribute('aria-checked'),
+      ).toBe('false');
+    });
+  });
+
   describe('success actions', () => {
     it('shouldNavigateToReportingUnit_whenSaveIsClicked', async () => {
       const user = userEvent.setup();
@@ -481,6 +543,37 @@ describe('ReportingUnitBlockDetailsPage', () => {
       );
     });
 
+    it('shouldFetchHarvestStatusCodesWithReportingUnitAndBlockContext', async () => {
+      await renderPage();
+
+      await waitFor(() =>
+        expect(vi.mocked(useHarvestStatusCodesQuery)).toHaveBeenCalledWith(
+          { reportingUnitId: 468, blockId: 12 },
+          { notificationTarget: EVENT_TARGET },
+        ),
+      );
+    });
+
+    it('shouldFetchMaturityTypeCodesWithNotificationTarget', async () => {
+      await renderPage();
+
+      await waitFor(() =>
+        expect(vi.mocked(useMaturityTypeCodesQuery)).toHaveBeenCalledWith({
+          notificationTarget: EVENT_TARGET,
+        }),
+      );
+    });
+
+    it('shouldFetchDistrictAverageCriteriaCodesWithNotificationTarget', async () => {
+      await renderPage();
+
+      await waitFor(() =>
+        expect(vi.mocked(useDistrictAverageCriteriaCodesQuery)).toHaveBeenCalledWith({
+          notificationTarget: EVENT_TARGET,
+        }),
+      );
+    });
+
     it('shouldRefetchBothQueries_whenRetryIsClicked', async () => {
       const user = userEvent.setup();
       mockBlockQuery({ data: undefined, isError: true });
@@ -490,6 +583,141 @@ describe('ReportingUnitBlockDetailsPage', () => {
 
       expect(mockRefetch).toHaveBeenCalledTimes(1);
       expect(mockBlockRefetch).toHaveBeenCalledTimes(1);
+    });
+  });
+
+  describe('district average volumes summary', () => {
+    const blockDataWithSummaries = {
+      ...defaultBlockData,
+      wasteAssessmentAreaSummary: {
+        primary: { timberMarkId: 'TM-PRIMARY', netWasteAreaHa: null },
+        secondary: [{ timberMarkId: 'TM-SEC', netWasteAreaHa: 1.23 }],
+        totalNetWasteAreaHa: 1.23,
+      },
+      districtAverageVolumesSummary: {
+        rows: [
+          {
+            populationType: 'Dispersed',
+            wasteType: 'Roadside',
+            harvestMethodCode: 'Ground Skid',
+            assessmentMethod: 'Ocular Estimate',
+            wasteLevel: 'Stratum',
+            netWasteAreaHa: 2.5,
+            totalBillableVolumeM3: null,
+            totalCutControlVolumeM3: null,
+          },
+          {
+            populationType: 'Landed',
+            wasteType: 'Roadside',
+            harvestMethodCode: null,
+            assessmentMethod: 'Ocular Estimate',
+            wasteLevel: 'Stratum',
+            netWasteAreaHa: 3,
+            totalBillableVolumeM3: null,
+            totalCutControlVolumeM3: null,
+          },
+        ],
+        totals: { totalBillableVolumeM3: 12, totalCutControlVolumeM3: 34 },
+      },
+    };
+
+    beforeEach(() => {
+      mockBlockQuery({ data: blockDataWithSummaries });
+    });
+
+    it('shouldRenderSuppliedHarvestMethod_andTotals_fromBlockData', async () => {
+      await renderPage();
+
+      // The supplied method resolves through the derived options instead of
+      // rendering as an empty "Select one" dropdown.
+      expect(screen.getByText('Ground Skid')).toBeTruthy();
+      expect(screen.getByText('TM-SEC')).toBeTruthy();
+
+      // Totals pass through exactly as supplied.
+      const volumesCard = screen.getByRole('region', {
+        name: 'District average volumes summary',
+      });
+      expect(within(volumesCard).getByText('12')).toBeTruthy();
+      expect(within(volumesCard).getByText('34')).toBeTruthy();
+    });
+
+    it('shouldApplyHarvestMethodLocally_whenDropdownChanges', async () => {
+      const user = userEvent.setup();
+
+      await renderPage();
+      await user.click(
+        screen.getByRole('combobox', { name: 'Harvest method for Landed, Roadside' }),
+      );
+      await user.click(
+        within(
+          screen.getByRole('listbox', { name: 'Harvest method for Landed, Roadside' }),
+        ).getByText('Ground Skid'),
+      );
+
+      // Once a value is chosen Carbon keeps the combobox role and exposes the
+      // selection through the toggle's title/label.
+      const landedToggle = screen.getByRole('combobox', {
+        name: 'Harvest method for Landed, Roadside',
+      });
+      expect(landedToggle.getAttribute('title')).toBe('Ground Skid');
+      const volumesCard = screen.getByRole('region', {
+        name: 'District average volumes summary',
+      });
+      expect(within(volumesCard).getByText('12')).toBeTruthy();
+      expect(within(volumesCard).getByText('34')).toBeTruthy();
+    });
+
+    it('shouldResetLocalHarvestEdits_whenRouteParamsChange', async () => {
+      const user = userEvent.setup();
+
+      const { unmount } = await renderPage();
+      await user.click(
+        screen.getByRole('combobox', { name: 'Harvest method for Landed, Roadside' }),
+      );
+      await user.click(
+        within(
+          screen.getByRole('listbox', { name: 'Harvest method for Landed, Roadside' }),
+        ).getByText('Ground Skid'),
+      );
+      expect(
+        screen
+          .getByRole('combobox', { name: 'Harvest method for Landed, Roadside' })
+          .getAttribute('title'),
+      ).toBe('Ground Skid');
+
+      // A different block's page mount starts from the supplied rows: no local
+      // edit can leak across blocks.
+      unmount();
+      mockParams = { ruId: '999', blockId: '99' };
+      mockBlockQuery({
+        data: {
+          ...blockDataWithSummaries,
+          districtAverageVolumesSummary: {
+            ...blockDataWithSummaries.districtAverageVolumesSummary,
+            rows: [
+              {
+                populationType: 'Landed',
+                wasteType: 'Roadside',
+                harvestMethodCode: null,
+                assessmentMethod: 'Ocular Estimate',
+                wasteLevel: 'Stratum',
+                netWasteAreaHa: 3,
+                totalBillableVolumeM3: null,
+                totalCutControlVolumeM3: null,
+              },
+            ],
+          },
+        },
+      });
+
+      await renderPage();
+      expect(
+        (
+          screen.getByRole('combobox', {
+            name: 'Harvest method for Landed, Roadside',
+          }) as HTMLInputElement
+        ).value,
+      ).toBe('');
     });
   });
 });

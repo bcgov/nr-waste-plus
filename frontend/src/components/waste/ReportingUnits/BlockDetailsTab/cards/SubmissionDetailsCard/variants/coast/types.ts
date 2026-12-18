@@ -1,3 +1,6 @@
+import { toTimberMarkStrings } from '@/components/waste/ReportingUnits/BlockDetailsTab/cards/SubmissionDetailsCard/shared/format';
+
+import type { TimberMarkLike } from '@/components/waste/ReportingUnits/BlockDetailsTab/cards/SubmissionDetailsCard/shared/format';
 import type { CodeDescriptionDto } from '@/types/search.types';
 
 export interface CoastSubmissionDetailsValues {
@@ -24,10 +27,17 @@ export interface CoastSubmissionDetailsFormProps {
   readonly mode: 'form' | 'read-only';
   readonly initialValues?: Partial<CoastSubmissionDetailsValues> & {
     readonly districtAverageCriteriaCode?: string;
+    readonly secondaryTimberMarks?: readonly (
+      string | { mark?: string | null; timberMark?: string | null }
+    )[];
+    readonly roadPermitTimberMarks?: readonly (
+      string | { mark?: string | null; timberMark?: string | null }
+    )[];
   };
   readonly harvestStatuses: readonly CodeDescriptionDto[];
   readonly maturityOptions: readonly CodeDescriptionDto[];
   readonly districtAverageCriteria: readonly CodeDescriptionDto[];
+  readonly districtAverageCriteriaLoading?: boolean;
   readonly onAddSecondaryTimberMark?: () => void;
   readonly onAddRoadPermitTimberMark?: () => void;
 }
@@ -55,19 +65,28 @@ export const EMPTY_VALUES: CoastSubmissionDetailsValues = {
 };
 
 export const normalizeInitialValues = (
-  initialValues?: CoastSubmissionDetailsFormProps['initialValues'],
+  initialValues?:
+    | (Partial<CoastSubmissionDetailsValues> & {
+        readonly districtAverageCriteriaCode?: string;
+        readonly secondaryTimberMarks?: readonly TimberMarkLike[];
+        readonly roadPermitTimberMarks?: readonly TimberMarkLike[];
+      })
+    | undefined,
 ): CoastSubmissionDetailsValues => {
   if (!initialValues) return EMPTY_VALUES;
   const legacy = initialValues.districtAverageCriteriaCode;
   const codes =
     initialValues.districtAverageCriteriaCodes ??
     (legacy ? [legacy] : EMPTY_VALUES.districtAverageCriteriaCodes);
-  const { districtAverageCriteriaCode: _legacy, ...rest } = initialValues as Record<string, unknown>;
+  const { districtAverageCriteriaCode: _legacy, ...rest } = initialValues as Record<
+    string,
+    unknown
+  >;
   return {
     ...EMPTY_VALUES,
     ...(rest as Partial<CoastSubmissionDetailsValues>),
     districtAverageCriteriaCodes: codes,
-    secondaryTimberMarks: (rest.secondaryTimberMarks as string[] | undefined) ?? [],
-    roadPermitTimberMarks: (rest.roadPermitTimberMarks as string[] | undefined) ?? [],
+    secondaryTimberMarks: toTimberMarkStrings(rest.secondaryTimberMarks),
+    roadPermitTimberMarks: toTimberMarkStrings(rest.roadPermitTimberMarks),
   };
 };

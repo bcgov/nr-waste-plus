@@ -58,12 +58,21 @@ describe('ReportingUnitService block endpoints', () => {
       plcDate: '2026-01-15',
       revision: 0,
       isLegacy: false,
+      licenseNumber: 'A00123',
+      cuttingPermit: '75',
+      timberMark: '75/1AD',
+      updatedAt: '2026-01-15T10:30:00Z',
     };
     const doRequest = vi.fn().mockReturnValue(Promise.resolve(response));
     Object.defineProperty(service, 'doRequest', { value: doRequest });
     const meta = { notificationTarget: 'reporting-unit-block-details' };
 
-    await expect(service.getBlockDetails(468, 12, meta)).resolves.toStrictEqual(response);
+    // blockDetailsSchema.parse defaults the timber mark collections to [].
+    await expect(service.getBlockDetails(468, 12, meta)).resolves.toStrictEqual({
+      ...response,
+      secondaryTimberMarks: [],
+      roadPermitTimberMarks: [],
+    });
 
     expect(doRequest).toHaveBeenCalledWith(config, {
       method: 'GET',
@@ -86,7 +95,12 @@ describe('ReportingUnitService block endpoints', () => {
     const doRequest = vi.fn().mockResolvedValue(response);
     Object.defineProperty(service, 'doRequest', { value: doRequest });
 
-    await expect(service.getBlockDetails(469, 7)).resolves.toStrictEqual(response);
+    // blockDetailsSchema.parse defaults the timber mark collections to [].
+    await expect(service.getBlockDetails(469, 7)).resolves.toStrictEqual({
+      ...response,
+      secondaryTimberMarks: [],
+      roadPermitTimberMarks: [],
+    });
 
     expect(doRequest).toHaveBeenCalledWith(config, {
       method: 'GET',

@@ -343,7 +343,47 @@ public class BlockService {
             dto, loadSecondaryTimberMarks(blockId), loadRoadPermitTimberMarks(blockId));
     dto = withWasteAssessmentAreaSummary(dto, buildPostgresWasteAssessmentAreaSummary(blockId));
     dto = withDistrictAverageVolumesSummary(dto, buildPostgresDistrictAverageVolumesSummary());
-    return withResolvedPlcDate(dto);
+    dto = withResolvedPlcDate(dto);
+    return withPrimaryMarkIdentifiers(dto, blockId);
+  }
+
+  /**
+   * Copies the forest licence number, cutting permit and timber mark from the block's live PRIMARY
+   * mark onto the response. These are the same mark-level columns already projected by the block
+   * list and reporting-unit search contracts; no new column is involved.
+   */
+  private BlockResponseDto withPrimaryMarkIdentifiers(BlockResponseDto dto, Long blockId) {
+    List<BlockMarkEntity> primaryMarks =
+        nullSafeList(
+                blockMarkRepository.findByBlockIdAndMarkTypeAndDeletedFalseOrderBySequenceNo(
+                    blockId, "PRIMARY"))
+            .stream()
+            .sorted(
+                Comparator.comparing(
+                        BlockMarkEntity::getSequenceNo, Comparator.nullsLast(Integer::compareTo))
+                    .thenComparing(
+                        BlockMarkEntity::getId, Comparator.nullsLast(Long::compareTo)))
+            .toList();
+    BlockMarkEntity primaryMark = primaryMarks.isEmpty() ? null : primaryMarks.get(0);
+    return new BlockResponseDto(
+        dto.id(),
+        dto.reportingUnitId(),
+        dto.blockType(),
+        dto.state(),
+        dto.draft(),
+        dto.plcDate(),
+        dto.version(),
+        dto.revision(),
+        dto.isLegacy(),
+        dto.createdAt(),
+        dto.updatedAt(),
+        dto.secondaryTimberMarks(),
+        dto.roadPermitTimberMarks(),
+        dto.wasteAssessmentAreaSummary(),
+        dto.districtAverageVolumesSummary(),
+        primaryMark == null ? null : primaryMark.getForestFileId(),
+        primaryMark == null ? null : primaryMark.getCuttingPermitId(),
+        primaryMark == null ? null : primaryMark.getTimberMark());
   }
 
   private String resolveBlockState(Long blockId, boolean draft) {
@@ -539,7 +579,10 @@ public class BlockService {
         secondaryTimberMarks,
         roadPermitTimberMarks,
         wasteAssessmentAreaSummary,
-        districtAverageVolumesSummary);
+        districtAverageVolumesSummary,
+        row.licenseNumber(),
+        row.cuttingPermit(),
+        row.timberMark());
   }
 
   BlockResponseDto withResolvedPlcDate(BlockResponseDto dto) {
@@ -562,7 +605,10 @@ public class BlockService {
         dto.secondaryTimberMarks(),
         dto.roadPermitTimberMarks(),
         dto.wasteAssessmentAreaSummary(),
-        dto.districtAverageVolumesSummary());
+        dto.districtAverageVolumesSummary(),
+        dto.licenseNumber(),
+        dto.cuttingPermit(),
+        dto.timberMark());
   }
 
   private BlockResponseDto withTimberMarks(
@@ -584,7 +630,10 @@ public class BlockService {
         secondaryTimberMarks,
         roadPermitTimberMarks,
         dto.wasteAssessmentAreaSummary(),
-        dto.districtAverageVolumesSummary());
+        dto.districtAverageVolumesSummary(),
+        dto.licenseNumber(),
+        dto.cuttingPermit(),
+        dto.timberMark());
   }
 
   private BlockResponseDto withWasteAssessmentAreaSummary(
@@ -604,7 +653,10 @@ public class BlockService {
         dto.secondaryTimberMarks(),
         dto.roadPermitTimberMarks(),
         wasteAssessmentAreaSummary,
-        dto.districtAverageVolumesSummary());
+        dto.districtAverageVolumesSummary(),
+        dto.licenseNumber(),
+        dto.cuttingPermit(),
+        dto.timberMark());
   }
 
   private BlockResponseDto withDistrictAverageVolumesSummary(
@@ -624,7 +676,10 @@ public class BlockService {
         dto.secondaryTimberMarks(),
         dto.roadPermitTimberMarks(),
         dto.wasteAssessmentAreaSummary(),
-        districtAverageVolumesSummary);
+        districtAverageVolumesSummary,
+        dto.licenseNumber(),
+        dto.cuttingPermit(),
+        dto.timberMark());
   }
 
 

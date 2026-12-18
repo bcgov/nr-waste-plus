@@ -35,6 +35,7 @@ $page-grid-gutter-half: 1.25rem;
 
 // List/detail header offset. md intentionally uses the shorthand margin.
 @mixin banner-header {
+  margin-top: $spacing-08;
   margin-bottom: $spacing-08;
 
   @include breakpoint-down(md) {

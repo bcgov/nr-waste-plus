@@ -147,3 +147,13 @@ When("I search", async ({ page }) => {
   await target.click();
   await searchResponse;
 });
+
+Then(
+  "the {string} link should point to {string}",
+  async ({ page }, name: string, fragment: string) => {
+    await expect(page.getByRole("link", { name, exact: true })).toHaveAttribute(
+      "href",
+      expect.stringContaining(fragment),
+    );
+  },
+);

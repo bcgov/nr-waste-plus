@@ -31,6 +31,7 @@ export const CoastSubmissionDetailsFormView = ({
   harvestStatuses,
   maturityOptions,
   districtAverageCriteria,
+  districtAverageCriteriaLoading,
   onAddSecondaryTimberMark,
   onAddRoadPermitTimberMark,
 }: FormViewProps) => {
@@ -145,6 +146,7 @@ export const CoastSubmissionDetailsFormView = ({
             form={form}
             id="coast-district-average-criteria"
             options={districtAverageCriteria}
+            isLoading={districtAverageCriteriaLoading}
           />
         </Grid>
       </form>
