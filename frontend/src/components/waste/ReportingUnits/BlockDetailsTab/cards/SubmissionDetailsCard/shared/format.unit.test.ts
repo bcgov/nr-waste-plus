@@ -7,6 +7,7 @@ import {
   toIsoDate,
   toSelectedItem,
   toSelectedItems,
+  toTimberMarkStrings,
   toYesNo,
 } from './format';
 
@@ -42,5 +43,23 @@ describe('submission details format helpers', () => {
   it('formats code-description items for ComboBox labels', () => {
     expect(codeDescriptionToString({ description: 'Alpha' })).toBe('Alpha');
     expect(codeDescriptionToString(null)).toBe('');
+  });
+
+  it('normalizes timber mark entries and drops empty ones', () => {
+    expect(
+      toTimberMarkStrings([
+        'A1',
+        { mark: 'B2' },
+        { timberMark: 'C3' },
+        { mark: null, timberMark: 'D4' },
+        {},
+        '',
+        '   ',
+        null,
+      ]),
+    ).toEqual(['A1', 'B2', 'C3', 'D4']);
+    expect(toTimberMarkStrings([{ mark: 'B2', timberMark: 'C3' }])).toEqual(['B2']);
+    expect(toTimberMarkStrings(undefined)).toEqual([]);
+    expect(toTimberMarkStrings('A1')).toEqual([]);
   });
 });

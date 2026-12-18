@@ -1,3 +1,6 @@
+import { toTimberMarkStrings } from '@/components/waste/ReportingUnits/BlockDetailsTab/cards/SubmissionDetailsCard/shared/format';
+
+import type { TimberMarkLike } from '@/components/waste/ReportingUnits/BlockDetailsTab/cards/SubmissionDetailsCard/shared/format';
 import type { CodeDescriptionDto } from '@/types/search.types';
 
 export interface CoastSubmissionDetailsValues {
@@ -59,24 +62,6 @@ export const EMPTY_VALUES: CoastSubmissionDetailsValues = {
   districtAverageCriteriaCodes: [],
   secondaryTimberMarks: [],
   roadPermitTimberMarks: [],
-};
-
-type TimberMarkLike = string | { mark?: string | null; timberMark?: string | null };
-
-const toTimberMarkStrings = (value: unknown): string[] => {
-  if (!Array.isArray(value)) return [];
-  return value
-    .map((item) => {
-      if (typeof item === 'string') return item;
-      if (item && typeof item === 'object') {
-        const mark = (item as { mark?: unknown }).mark;
-        const timberMark = (item as { timberMark?: unknown }).timberMark;
-        const resolved = mark ?? timberMark;
-        return typeof resolved === 'string' ? resolved : '';
-      }
-      return '';
-    })
-    .filter((mark, index, arr) => !(mark === '' && index >= arr.length));
 };
 
 export const normalizeInitialValues = (
