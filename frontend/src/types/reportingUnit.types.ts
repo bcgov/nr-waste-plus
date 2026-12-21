@@ -188,6 +188,8 @@ export type DistrictAverageVolumesSummaryDto = z.infer<typeof districtAverageVol
  *
  * `blockType`, `plcDate`, and `revision` are nullable because the backend
  * cannot resolve them for every block (`plcDate` is a `LocalDate`).
+ * `state` is optional until every backend payload ships it; consumers must
+ * treat a missing value as unknown rather than a lifecycle state.
  * `isLegacy` marks blocks served from the legacy system. Timber mark arrays are
  * richer objects loaded from Postgres/legacy coordination. Loose-object parsing
  * tolerates future backend fields.
@@ -198,6 +200,8 @@ export const blockDetailsSchema = z.looseObject({
   id: z.int(),
   reportingUnitId: z.int(),
   blockType: z.nullable(z.string()),
+  /** Block lifecycle state (e.g. `DRAFT`, `REJECTED`, `SUBMITTED`); optional until the backend always ships it. */
+  state: z.string().nullish(),
   draft: z.boolean(),
   plcDate: z.iso.date().nullable(),
   revision: z.nullable(z.int()),
