@@ -1,0 +1,65 @@
+@use '@carbon/react/scss/spacing' as *;
+@use '@carbon/react/scss/theme' as *;
+@use '@carbon/react/scss/type';
+
+.road-area-details-card {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-05;
+
+  &__header {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-02;
+  }
+
+  &__title {
+    @include type.type-style('heading-04');
+    margin: 0;
+  }
+
+  &__helper {
+    @include type.type-style('body-01');
+    color: $text-secondary;
+    margin: 0;
+  }
+
+  &__widths {
+    display: grid;
+    gap: $spacing-05;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  }
+}
+
+// The road sections table lives inside the card; its styles ship with the
+// card's stylesheet so the table stays a markup-only component.
+.road-sections-table {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-03;
+
+  &__container {
+    overflow-x: auto;
+  }
+
+  &__cell--wide {
+    min-width: $spacing-13;
+  }
+
+  &__actions {
+    align-items: center;
+    display: flex;
+    gap: $spacing-02;
+  }
+
+  &__length {
+    @include type.type-style('body-compact-01');
+    font-variant-numeric: tabular-nums;
+  }
+
+  &__empty {
+    @include type.type-style('body-compact-01');
+    color: $text-secondary;
+    margin: 0;
+  }
+}

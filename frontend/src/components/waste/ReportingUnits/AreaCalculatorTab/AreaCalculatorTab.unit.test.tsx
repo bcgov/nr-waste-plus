@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
@@ -112,9 +112,20 @@ describe('AreaCalculatorTab', () => {
 
     expect(screen.getByRole('heading', { level: 2, name: 'Area calculator' })).toBeTruthy();
     expect(screen.getByText('No block area rows yet.')).toBeTruthy();
+    expect(screen.getByText('Road area details')).toBeTruthy();
+    expect(screen.getByRole('table', { name: 'Road lengths and areas' })).toBeTruthy();
     expect(screen.getByText('No road sections yet.')).toBeTruthy();
-    const widths = screen.getByRole('region', { name: 'Road widths' });
-    expect(within(widths).getAllByText('-')).toHaveLength(3);
+    expect(screen.getByText('0 of 0 items')).toBeTruthy();
+    // Form mode renders the three road widths as editable inputs.
+    expect(
+      screen.getByRole('textbox', { name: 'Average built road surface width (m)' }),
+    ).toBeTruthy();
+    expect(screen.getByRole('textbox', { name: 'Total external road RoW width (m)' })).toBeTruthy();
+    expect(
+      screen.getByRole('textbox', {
+        name: 'Total internal road permit or other timbermark RoW width (m)',
+      }),
+    ).toBeTruthy();
   });
 
   it('shows the editable tag in form mode', () => {
@@ -124,14 +135,16 @@ describe('AreaCalculatorTab', () => {
     expect(screen.queryByText('Read only')).toBeNull();
   });
 
-  it('shows the read-only tag in read-only mode', () => {
+  it('shows the read-only tag in read-only mode without road editing controls', () => {
     render(<AreaCalculatorTab model={{ ...emptyModel, mode: 'read-only' }} />);
 
     expect(screen.getByText('Read only')).toBeTruthy();
     expect(screen.queryByText('Editable')).toBeNull();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add road section' })).toBeNull();
   });
 
-  it('renders supplied rows through the block area details card, road sections and widths', () => {
+  it('renders supplied rows through the block area details card, road table and widths', () => {
     render(
       <AreaCalculatorTab
         model={{
@@ -174,11 +187,18 @@ describe('AreaCalculatorTab', () => {
     expect(screen.getByText('Check area')).toBeTruthy();
     expect(screen.getByText('Starting area from FTA (ha)')).toBeTruthy();
     expect(screen.getByText('Main road')).toBeTruthy();
-    expect(screen.getByText('0–120 m')).toBeTruthy();
-    const widths = screen.getByRole('region', { name: 'Road widths' });
-    expect(within(widths).getByText('4.5')).toBeTruthy();
-    expect(within(widths).getByText('2')).toBeTruthy();
-    expect(within(widths).getByText('1')).toBeTruthy();
+    // End station and the derived total section length both read 120 (0 -> 120).
+    expect(screen.getAllByText('120')).toHaveLength(2);
+    expect(
+      screen.getByTestId('card-item-content-road-width-averagebuiltroadsurfacewidthm').textContent,
+    ).toBe('4.5');
+    expect(
+      screen.getByTestId('card-item-content-road-width-totalexternalroadrowwidthm').textContent,
+    ).toBe('2');
+    expect(
+      screen.getByTestId('card-item-content-road-width-totalinternalroadpermitrowwidthm')
+        .textContent,
+    ).toBe('1');
   });
 
   it('keeps block area edits in local rows state seeded from the model', async () => {
@@ -205,5 +225,85 @@ describe('AreaCalculatorTab', () => {
     await user.type(input, '3.5');
 
     expect((input as HTMLInputElement).value).toBe('3.5');
+  });
+
+  it('keeps road section and width edits in local state seeded from the model', async () => {
+    const user = userEvent.setup();
+    render(<AreaCalculatorTab model={emptyModel} />);
+
+    await user.click(screen.getByRole('button', { name: 'Add road section' }));
+    const roadName = screen.getByRole('textbox', {
+      name: 'Road name for section of road assessed',
+    });
+    await user.type(roadName, 'Main');
+    expect((roadName as HTMLInputElement).value).toBe('Main');
+
+    const width = screen.getByRole('textbox', { name: 'Average built road surface width (m)' });
+    await user.type(width, '4.5');
+    expect((width as HTMLInputElement).value).toBe('4.5');
+  });
+
+  it('offers the block marks as cutting authority options', () => {
+    render(
+      <AreaCalculatorTab
+        model={{
+          ...emptyModel,
+          blockRows: [
+            {
+              id: 'row-1',
+              blockMarkSequenceNo: 7,
+              markLabel: '75/1AD',
+              source: 'MANUAL',
+              startingAreaHa: '',
+              warnings: [],
+            },
+          ],
+          roadSections: [
+            {
+              id: 'road-1',
+              roadName: '',
+              accountedForInStartingArea: '',
+              cuttingAuthorityMarkSequenceNo: '',
+              sectionStartM: '',
+              sectionEndM: '',
+              oneSidedOrTwoSided: '',
+              roadSurfaceStatus: '',
+            },
+          ],
+        }}
+      />,
+    );
+
+    const select = screen.getByRole('combobox', { name: 'Cutting authority is it located in' });
+    expect(Array.from((select as HTMLSelectElement).options).map(({ text }) => text)).toEqual([
+      'Choose an option',
+      '75/1AD',
+    ]);
+  });
+
+  it('disables the cutting authority control with the exact note when no marks are available', () => {
+    render(
+      <AreaCalculatorTab
+        model={{
+          ...emptyModel,
+          roadSections: [
+            {
+              id: 'road-1',
+              roadName: '',
+              accountedForInStartingArea: '',
+              cuttingAuthorityMarkSequenceNo: '',
+              sectionStartM: '',
+              sectionEndM: '',
+              oneSidedOrTwoSided: '',
+              roadSurfaceStatus: '',
+            },
+          ],
+        }}
+      />,
+    );
+
+    const select = screen.getByRole('combobox', { name: 'Cutting authority is it located in' });
+    expect((select as HTMLSelectElement).disabled).toBe(true);
+    expect(screen.getByText('Options to be provided')).toBeTruthy();
   });
 });

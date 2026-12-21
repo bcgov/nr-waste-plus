@@ -2,8 +2,10 @@ import { Tag } from '@carbon/react';
 import { useState, type FC } from 'react';
 
 import BlockAreaDetailsCard from './BlockAreaDetailsCard';
+import RoadAreaDetailsCard from './RoadAreaDetailsCard';
 
-import type { AreaCalculatorModel, BlockAreaRow } from './types';
+import type { RoadSelectOption } from './RoadSectionsTable';
+import type { AreaCalculatorModel, BlockAreaRow, RoadSectionRow, RoadWidths } from './types';
 import type { BlockDetailsDto, WasteAssessmentAreaSummaryDto } from '@/types/reportingUnit.types';
 
 import './index.scss';
@@ -127,15 +129,39 @@ export const buildAreaCalculatorModel = (block: AreaCalculatorBlockInput): AreaC
  * Area calculator tab shell (issue #1622).
  *
  * Renders the typed view model: the mode seam (form vs read-only), the block
- * area details card (#1623), the road sections and the road widths. Road card
- * contents, the total card, footer navigation and persistence are delivered by
- * follow-up issues; this shell proves the model renders empty-safe and
- * read-only-safe. Block area edits stay in local state seeded from the model -
- * the page keys this tab per block, so a block change remounts and reseeds it.
+ * area details card (#1623) and the road area details card (#1624). The total
+ * card, footer navigation and persistence are delivered by follow-up issues;
+ * this shell proves the model renders empty-safe and read-only-safe. Block
+ * area and road edits stay in local state seeded from the model - the page
+ * keys this tab per block, so a block change remounts and reseeds it.
  */
 const AreaCalculatorTab: FC<AreaCalculatorTabProps> = ({ model }) => {
   const isReadOnly = model.mode === 'read-only';
   const [blockRows, setBlockRows] = useState<BlockAreaRow[]>(() => [...model.blockRows]);
+  const [roadSections, setRoadSections] = useState<RoadSectionRow[]>(() => [...model.roadSections]);
+  const [roadWidths, setRoadWidths] = useState<RoadWidths>(() => ({ ...model.roadWidths }));
+
+  // Cutting authority options are the block marks available to this tab. The
+  // payload may omit the mark sequence number, so the mark label is the
+  // fallback value; the label is always the visible option text.
+  const cuttingAuthorityOptions: RoadSelectOption[] = [];
+  const seenCuttingAuthorities = new Set<string>();
+  for (const row of blockRows) {
+    const label = row.markLabel?.trim();
+
+    if (!label) {
+      continue;
+    }
+
+    const value = row.blockMarkSequenceNo === null ? label : String(row.blockMarkSequenceNo);
+
+    if (seenCuttingAuthorities.has(value)) {
+      continue;
+    }
+
+    seenCuttingAuthorities.add(value);
+    cuttingAuthorityOptions.push({ value, label });
+  }
 
   return (
     <div className="area-calculator-tab">
@@ -153,39 +179,15 @@ const AreaCalculatorTab: FC<AreaCalculatorTabProps> = ({ model }) => {
           <BlockAreaDetailsCard rows={blockRows} mode={model.mode} onChange={setBlockRows} />
         )}
       </section>
-      <section className="area-calculator-tab__section" aria-label="Road sections">
-        <h3 className="area-calculator-tab__section-title">Road sections</h3>
-        {model.roadSections.length === 0 ? (
-          <p className="area-calculator-tab__empty">No road sections yet.</p>
-        ) : (
-          <ul className="area-calculator-tab__rows" aria-label="Road section rows">
-            {model.roadSections.map((section) => (
-              <li key={section.id} className="area-calculator-tab__row">
-                <span className="area-calculator-tab__row-label">{section.roadName || '-'}</span>
-                <span className="area-calculator-tab__row-value">
-                  {section.sectionStartM || '-'}–{section.sectionEndM || '-'} m
-                </span>
-              </li>
-            ))}
-          </ul>
-        )}
-      </section>
-      <section className="area-calculator-tab__section" aria-label="Road widths">
-        <h3 className="area-calculator-tab__section-title">Road widths</h3>
-        <dl className="area-calculator-tab__widths">
-          <div className="area-calculator-tab__width">
-            <dt>Average built road surface width (m)</dt>
-            <dd>{model.roadWidths.averageBuiltRoadSurfaceWidthM || '-'}</dd>
-          </div>
-          <div className="area-calculator-tab__width">
-            <dt>Total external road row width (m)</dt>
-            <dd>{model.roadWidths.totalExternalRoadRowWidthM || '-'}</dd>
-          </div>
-          <div className="area-calculator-tab__width">
-            <dt>Total internal road permit row width (m)</dt>
-            <dd>{model.roadWidths.totalInternalRoadPermitRowWidthM || '-'}</dd>
-          </div>
-        </dl>
+      <section className="area-calculator-tab__section" aria-label="Road area">
+        <RoadAreaDetailsCard
+          sections={roadSections}
+          widths={roadWidths}
+          mode={model.mode}
+          cuttingAuthorityOptions={cuttingAuthorityOptions}
+          onSectionsChange={setRoadSections}
+          onWidthsChange={setRoadWidths}
+        />
       </section>
     </div>
   );
