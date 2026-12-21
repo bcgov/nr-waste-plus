@@ -21,11 +21,13 @@ export interface AreaCalculatorTabProps {
 /**
  * Resolves the interim area-calculator mode from the block lifecycle fields.
  *
- * Rule (interim): read-only once the block is submitted (`state` is
- * `SUBMITTED`) or legacy; otherwise form, except when `state` is missing, in
- * which case the block is editable only while it is a draft. The lifecycle
- * detail lives in the parent submission plan; replace this rule when the API
- * exposes an editability flag.
+ * Rule (interim): legacy blocks are always read-only; otherwise the form is
+ * editable only in the states where the submitter may edit the block
+ * (`DRAFT`, `REJECTED`, mirroring the SUBMITTER editable states of the backend
+ * lifecycle matrix) and everything else fails closed to read-only. A missing
+ * state stays editable only while the block is a draft. Role-dependent
+ * editability (AREA/DISTRICT/ADMIN) lands with the lifecycle work; replace
+ * this rule when the API exposes an editability flag.
  *
  * @param block - Block lifecycle fields (`state`, `draft`, `isLegacy`).
  * @returns The resolved tab mode.
@@ -35,17 +37,17 @@ export const resolveAreaCalculatorMode = ({
   draft,
   isLegacy,
 }: Pick<BlockDetailsDto, 'state' | 'draft' | 'isLegacy'>): AreaCalculatorModel['mode'] => {
-  const normalizedState = state?.trim().toUpperCase();
-
-  if (isLegacy || normalizedState === 'SUBMITTED') {
+  if (isLegacy) {
     return 'read-only';
   }
+
+  const normalizedState = state?.trim().toUpperCase();
 
   if (!normalizedState) {
     return draft ? 'form' : 'read-only';
   }
 
-  return 'form';
+  return normalizedState === 'DRAFT' || normalizedState === 'REJECTED' ? 'form' : 'read-only';
 };
 
 /**
@@ -81,6 +83,8 @@ const buildBlockRows = (
     id: `fta-${index}-${mark.timberMarkId ?? 'unlabelled'}`,
     blockMarkSequenceNo: null,
     markLabel: mark.timberMarkId ?? null,
+    // Provenance is provisional: the payload does not expose the row source
+    // yet, so prefill is assumed until the contract carries it.
     source: 'FTA_PREFILL',
     startingAreaHa: '',
     netWasteAreaHa: toNumericText(mark.netWasteAreaHa),
@@ -143,8 +147,8 @@ const AreaCalculatorTab: FC<AreaCalculatorTabProps> = ({ model }) => {
                 <span className="area-calculator-tab__row-value">
                   {row.netWasteAreaHa ?? '-'} ha net waste
                 </span>
-                {row.warnings.map((warning) => (
-                  <span key={warning} className="area-calculator-tab__warning">
+                {row.warnings.map((warning, index) => (
+                  <span key={`${row.id}-${index}`} className="area-calculator-tab__warning">
                     {warning}
                   </span>
                 ))}

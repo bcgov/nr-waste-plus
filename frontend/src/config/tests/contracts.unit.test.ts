@@ -45,6 +45,27 @@ describe('shared/contracts golden files', () => {
   });
 });
 
+describe('blockDetailsSchema lifecycle fields', () => {
+  const baseBlockDetails = {
+    id: 1,
+    reportingUnitId: 2,
+    blockType: 'DISTRICT_AVERAGE',
+    draft: true,
+    plcDate: null,
+    revision: 0,
+    isLegacy: false,
+  };
+
+  // `state` is optional until every backend payload ships it: both shapes must
+  // parse, so consumers can rely on the schema while the field rolls out.
+  it.each([
+    ['without state', {}],
+    ['with a state', { state: 'SUBMITTED' }],
+  ] as const)('parses a block details payload %s', (_label, extra) => {
+    expect(blockDetailsSchema.safeParse({ ...baseBlockDetails, ...extra }).success).toBe(true);
+  });
+});
+
 /** Recursively lists `*.json` files under the contracts directory. */
 function listGoldenFiles(dir: string): string[] {
   const out: string[] = [];

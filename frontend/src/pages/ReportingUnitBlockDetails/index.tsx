@@ -377,7 +377,7 @@ const ReportingUnitBlockDetailsPage: FC = () => {
               />
             </TabPanel>
             <TabPanel>
-              <AreaCalculatorTab model={buildAreaCalculatorModel(blockData)} />
+              <AreaCalculatorTab key={blockKey} model={buildAreaCalculatorModel(blockData)} />
             </TabPanel>
             <TabPanel>Waste volumes content</TabPanel>
             <TabPanel>Attachments content</TabPanel>

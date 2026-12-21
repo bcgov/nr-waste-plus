@@ -20,8 +20,13 @@ describe('resolveAreaCalculatorMode (mode matrix)', () => {
   it.each([
     ['DRAFT', true, false, 'form'],
     ['REJECTED', true, false, 'form'],
+    ['REJECTED', false, false, 'form'],
     ['SUBMITTED', true, false, 'read-only'],
     ['SUBMITTED', false, false, 'read-only'],
+    ['submitted', true, false, 'read-only'],
+    ['APPROVED', true, false, 'read-only'],
+    ['CANCELLED', true, false, 'read-only'],
+    ['SOMETHING_NEW', true, false, 'read-only'],
     ['DRAFT', true, true, 'read-only'],
     [undefined, true, false, 'form'],
     [undefined, false, false, 'read-only'],

@@ -479,8 +479,14 @@ describe('ReportingUnitBlockDetailsPage', () => {
 
       await user.click(screen.getByRole('button', { name: 'Go to area calculator' }));
 
-      expect(screen.getByText('Read only')).toBeTruthy();
-      expect(screen.queryByText('Editable')).toBeNull();
+      // Carbon mounts every TabPanel and only hides the inactive ones, so a
+      // global text query would pass even when the panel is hidden. getByRole
+      // ignores hidden panels; scoping to the visible one proves the tab is
+      // actually shown and renders read-only mode for a SUBMITTED block.
+      const areaPanel = screen.getByRole('tabpanel', { name: 'Area calculator' });
+      expect(areaPanel.hasAttribute('hidden')).toBe(false);
+      expect(within(areaPanel).getByText('Read only')).toBeTruthy();
+      expect(within(areaPanel).queryByText('Editable')).toBeNull();
     });
   });
 
