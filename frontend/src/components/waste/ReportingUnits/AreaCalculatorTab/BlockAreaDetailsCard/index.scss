@@ -1,0 +1,53 @@
+@use '@carbon/react/scss/spacing' as *;
+@use '@carbon/react/scss/theme' as *;
+@use '@carbon/react/scss/type';
+
+.block-area-details-card {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-06;
+
+  &__row {
+    border: 1px solid $border-subtle-01;
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-05;
+    padding: $spacing-05;
+  }
+
+  &__starting-area {
+    align-items: flex-end;
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-03;
+  }
+
+  &__starting-area-input {
+    flex: 1 1 16rem;
+  }
+
+  &__starting-area-type {
+    flex: 0 0 8rem;
+  }
+
+  &__fields {
+    display: grid;
+    gap: $spacing-05;
+    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  }
+
+  &__warning {
+    margin: 0;
+  }
+
+  &__warning-list {
+    @include type.type-style('label-01');
+    color: $text-error;
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-02;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+}

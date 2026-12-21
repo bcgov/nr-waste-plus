@@ -4,6 +4,9 @@
  */
 export type AreaSource = 'FTA_PREFILL' | 'MANUAL';
 
+/** Basis of a starting area value: net or gross area. */
+export type StartingAreaType = 'NET' | 'GROSS';
+
 /**
  * One block area row in the area calculator view model.
  *
@@ -26,6 +29,16 @@ export type BlockAreaRow = {
   areaHa?: string;
   /** Net waste area as numeric text; `null` when the payload has no value. */
   netWasteAreaHa?: string | null;
+  /** Road permit mark label; `''` means not provided. */
+  roadPermitMark?: string;
+  /** Starting area basis chosen in the Net/Gross option menu; `''` means not chosen. */
+  startingAreaType?: StartingAreaType | '';
+  /** Total reserve and retention areas (ha) as numeric text; `''` means not entered. */
+  totalReserveAndRetentionAreaHa?: string;
+  /** Total NP areas excluding road NP areas (ha) as numeric text; `''` means not entered. */
+  totalNpAreaHa?: string;
+  /** Additional areas with waste present (ha) as numeric text; `''` means not entered. */
+  additionalAreasWithWastePresentHa?: string;
   /** Data or validation warnings attached to this row. */
   warnings: readonly string[];
 };
