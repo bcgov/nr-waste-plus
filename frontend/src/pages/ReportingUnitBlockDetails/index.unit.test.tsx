@@ -16,7 +16,7 @@ import { renderWithApp } from '@/config/tests/renderWithApp';
 import { SKELETON_DELAY_MS } from '@/hooks/useDelayedFlag';
 import { sendEvent } from '@/hooks/useNotificationEvents/eventHandler';
 
-import ReportingUnitBlockDetailsPage from './index';
+import ReportingUnitBlockDetailsPage, { resolveSelectedTabIndex } from './index';
 
 // ── Mutable state used by the module mocks ─────────────────────────────────────
 
@@ -141,6 +141,18 @@ async function renderPage() {
 async function findNotificationAlert(text: string) {
   const alerts = await screen.findAllByRole('alert');
   return alerts.find((alert) => alert.textContent?.includes(text));
+}
+
+/**
+ * Renders the page and opens the Area calculator tab.
+ *
+ * @returns The user-event instance and the visible Area calculator panel.
+ */
+async function openAreaCalculatorTab() {
+  const user = userEvent.setup();
+  await renderPage();
+  await user.click(screen.getByRole('button', { name: 'Go to area calculator' }));
+  return { user, panel: screen.getByRole('tabpanel', { name: 'Area calculator' }) };
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────────────
@@ -510,6 +522,180 @@ describe('ReportingUnitBlockDetailsPage', () => {
 
       await user.click(screen.getByRole('tab', { name: 'Attachments' }));
       expect(screen.getByText('Attachments content')).toBeTruthy();
+    });
+  });
+
+  describe('area calculator tab assembly and advisory total', () => {
+    const blockDataWithTotal = {
+      ...defaultBlockData,
+      wasteAssessmentAreaSummary: {
+        primary: { timberMarkId: 'TM-PRIMARY', netWasteAreaHa: 1.5 },
+        secondary: [{ timberMarkId: 'TM-SECONDARY', netWasteAreaHa: 2 }],
+        totalNetWasteAreaHa: 99,
+      },
+    };
+
+    it('shouldRenderBlockRoadAndTotalSections_inDesignOrder', async () => {
+      const { panel } = await openAreaCalculatorTab();
+
+      expect(
+        within(panel)
+          .getAllByRole('heading', { level: 3 })
+          .map((heading) => heading.textContent),
+      ).toEqual(['Block area details', 'Road area details', 'Total']);
+    });
+
+    it('shouldRenderBothHelperCopies_andNoFooterInsideTheTab', async () => {
+      const { panel } = await openAreaCalculatorTab();
+
+      expect(
+        within(panel).getByText('Complete all fields and click Save before leaving this tab'),
+      ).toBeTruthy();
+      expect(
+        within(panel).getByText(
+          'Use the Road Lengths and Areas table to enter average road surface widths and section lengths',
+        ),
+      ).toBeTruthy();
+
+      // The page action row wins: no duplicate Back/Next/Save/Submit footer.
+      expect(within(panel).queryByRole('button', { name: /^(back|next)$/i })).toBeNull();
+      expect(within(panel).queryByRole('button', { name: 'Save' })).toBeNull();
+      expect(within(panel).queryByRole('button', { name: 'Submit' })).toBeNull();
+      expect(screen.getAllByRole('button', { name: 'Save' })).toHaveLength(1);
+      expect(screen.getAllByRole('button', { name: 'Submit' })).toHaveLength(1);
+    });
+
+    it('shouldShowTheServerTotal_onLoad', async () => {
+      mockBlockQuery({ data: blockDataWithTotal });
+
+      const { panel } = await openAreaCalculatorTab();
+
+      expect(within(panel).getByTestId('card-item-content-area-calculator-total').textContent).toBe(
+        '99',
+      );
+      expect(within(panel).getByText('Advisory')).toBeTruthy();
+      expect(
+        within(panel).getByText('Value is calculated and may change after save.'),
+      ).toBeTruthy();
+    });
+
+    it('shouldRecomputeFromRowNetWasteValues_afterAnEdit', async () => {
+      mockBlockQuery({ data: blockDataWithTotal });
+
+      const { user, panel } = await openAreaCalculatorTab();
+      const netWasteInputs = within(panel).getAllByRole('textbox', { name: 'Net waste area (ha)' });
+
+      await user.clear(netWasteInputs[0]);
+      await user.type(netWasteInputs[0], '3');
+
+      expect(within(panel).getByTestId('card-item-content-area-calculator-total').textContent).toBe(
+        '5',
+      );
+    });
+
+    it('shouldRoundTheRecomputedTotal_toThreeDecimals', async () => {
+      mockBlockQuery({
+        data: {
+          ...defaultBlockData,
+          wasteAssessmentAreaSummary: {
+            primary: { timberMarkId: 'TM-PRIMARY', netWasteAreaHa: 0.1 },
+            secondary: [{ timberMarkId: 'TM-SECONDARY', netWasteAreaHa: 0.2 }],
+            totalNetWasteAreaHa: 0.3,
+          },
+        },
+      });
+
+      const { user, panel } = await openAreaCalculatorTab();
+      await user.type(
+        within(panel).getAllByRole('textbox', { name: 'Starting area from FTA (ha)' })[0],
+        '5',
+      );
+
+      expect(within(panel).getByTestId('card-item-content-area-calculator-total').textContent).toBe(
+        '0.3',
+      );
+    });
+
+    it('shouldShowZero_whenTheServerTotalIsZero', async () => {
+      mockBlockQuery({
+        data: {
+          ...defaultBlockData,
+          wasteAssessmentAreaSummary: {
+            primary: { timberMarkId: 'TM-PRIMARY', netWasteAreaHa: 0 },
+            totalNetWasteAreaHa: 0,
+          },
+        },
+      });
+
+      const { panel } = await openAreaCalculatorTab();
+
+      // Zero is a real total, never rendered as absent.
+      expect(within(panel).getByTestId('card-item-content-area-calculator-total').textContent).toBe(
+        '0',
+      );
+    });
+
+    it('shouldRenderDash_whenTheServerTotalIsAbsent', async () => {
+      mockBlockQuery({
+        data: {
+          ...defaultBlockData,
+          wasteAssessmentAreaSummary: {
+            primary: { timberMarkId: 'TM-PRIMARY', netWasteAreaHa: 1.5 },
+            totalNetWasteAreaHa: null,
+          },
+        },
+      });
+
+      const { panel } = await openAreaCalculatorTab();
+
+      expect(within(panel).getByTestId('card-item-content-area-calculator-total').textContent).toBe(
+        '-',
+      );
+      expect(within(panel).getByText('Advisory')).toBeTruthy();
+    });
+
+    it('shouldRenderDash_whenARecomputedRowHasNoNetWasteValue', async () => {
+      mockBlockQuery({
+        data: {
+          ...defaultBlockData,
+          wasteAssessmentAreaSummary: {
+            primary: { timberMarkId: 'TM-PRIMARY', netWasteAreaHa: 1.5 },
+            secondary: [{ timberMarkId: 'TM-SECONDARY', netWasteAreaHa: null }],
+            totalNetWasteAreaHa: 1.23,
+          },
+        },
+      });
+
+      const { user, panel } = await openAreaCalculatorTab();
+      expect(within(panel).getByTestId('card-item-content-area-calculator-total').textContent).toBe(
+        '1.23',
+      );
+
+      // Any edit switches to the frontend sum; an empty row value is never
+      // coerced to 0, so the total becomes unavailable.
+      await user.type(
+        within(panel).getAllByRole('textbox', { name: 'Starting area from FTA (ha)' })[0],
+        '5',
+      );
+
+      expect(within(panel).getByTestId('card-item-content-area-calculator-total').textContent).toBe(
+        '-',
+      );
+    });
+  });
+
+  describe('selected tab clamp', () => {
+    it.each([
+      [0, 0],
+      [2, 2],
+      [4, 4],
+      [5, 0],
+      [99, 0],
+      [-1, 0],
+      [1.5, 0],
+      [Number.NaN, 0],
+    ])('resolveSelectedTabIndex(%s, 5) -> %s', (index, expected) => {
+      expect(resolveSelectedTabIndex(index, 5)).toBe(expected);
     });
   });
 

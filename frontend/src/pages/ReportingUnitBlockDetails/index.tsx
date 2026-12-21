@@ -45,6 +45,31 @@ import './index.scss';
  */
 const EVENT_TARGET = 'reporting-unit-block-details';
 
+/** Tab labels in rendered order; their count also guards the controlled index. */
+const TAB_LABELS = [
+  'Block details',
+  'Area calculator',
+  'Waste volumes',
+  'Attachments',
+  'Endorsement',
+] as const;
+
+/**
+ * Keeps the controlled tab selection inside the rendered tab range.
+ *
+ * A stale index - for example one left over after a refetch changes the tab
+ * set - would otherwise leave every tab unselected, so anything outside
+ * `[0, tabCount)` falls back to the first tab.
+ *
+ * @param selectedIndex - Index currently held in state.
+ * @param tabCount - Number of rendered tabs.
+ * @returns The index to select.
+ */
+export const resolveSelectedTabIndex = (selectedIndex: number, tabCount: number): number =>
+  Number.isInteger(selectedIndex) && selectedIndex >= 0 && selectedIndex < tabCount
+    ? selectedIndex
+    : 0;
+
 /**
  * Builds the harvest-method dropdown options for the district average volumes
  * card from the codes already present on the supplied rows, so a supplied
@@ -143,6 +168,9 @@ const ReportingUnitBlockDetailsPage: FC = () => {
   const showSkeleton = useDelayedFlag(isLoading);
   const bannerRef = useRef<HTMLDivElement>(null);
   const [selectedTabIndex, setSelectedTabIndex] = useState(0);
+  // A refetch can leave the state index outside the rendered range; the
+  // controlled Tabs component would then select nothing.
+  const activeTabIndex = resolveSelectedTabIndex(selectedTabIndex, TAB_LABELS.length);
 
   // Local, non-persisted harvest-method edits for the district average volumes
   // card: the card receives matching options plus this handler so supplied
@@ -306,17 +334,15 @@ const ReportingUnitBlockDetailsPage: FC = () => {
       </Column>
       <Column lg={16} md={8} sm={4} className="rublock-column__content">
         <Tabs
-          selectedIndex={selectedTabIndex}
+          selectedIndex={activeTabIndex}
           onChange={({ selectedIndex }: { selectedIndex: number }) =>
             setSelectedTabIndex(selectedIndex)
           }
         >
           <TabList aria-label="Block details sections" contained size="lg">
-            <Tab>Block details</Tab>
-            <Tab>Area calculator</Tab>
-            <Tab>Waste volumes</Tab>
-            <Tab>Attachments</Tab>
-            <Tab>Endorsement</Tab>
+            {TAB_LABELS.map((label) => (
+              <Tab key={label}>{label}</Tab>
+            ))}
           </TabList>
           <TabPanels>
             <TabPanel>

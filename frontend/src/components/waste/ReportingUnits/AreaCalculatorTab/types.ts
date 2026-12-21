@@ -91,6 +91,11 @@ export type AreaCalculatorModel = {
   roadSections: readonly RoadSectionRow[];
   /** Road width values. */
   roadWidths: RoadWidths;
+  /**
+   * Backend-precomputed total net waste area (ha). Absent or `null` when the
+   * server has no total; the tab then renders `-`.
+   */
+  totalNetWasteAreaHa?: number | null;
   /** Whether the tab renders editable form controls or read-only values. */
   mode: 'form' | 'read-only';
 };
