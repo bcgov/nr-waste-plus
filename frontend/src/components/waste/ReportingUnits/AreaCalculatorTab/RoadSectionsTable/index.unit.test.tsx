@@ -238,6 +238,34 @@ describe('RoadSectionsTable', () => {
       ).toEqual(['Present', '', '']);
     });
 
+    it('shouldSupportAKeyboardOnlyPath_toAddTabThroughAndDeleteARow', async () => {
+      const user = userEvent.setup();
+      render(<Harness initialRows={[]} />);
+
+      // Activate the add control with the keyboard, never a click.
+      screen.getByRole('button', { name: 'Add road section' }).focus();
+      await user.keyboard('{Enter}');
+
+      const nameInput = screen.getByRole('textbox', {
+        name: 'Road name for section of road assessed',
+      });
+      // eslint-disable-next-line testing-library/no-node-access -- focus assertion requires document.activeElement
+      expect(document.activeElement).toBe(nameInput);
+
+      // Tab walks into the next cell control in DOM order.
+      await user.tab();
+      // eslint-disable-next-line testing-library/no-node-access -- focus assertion requires document.activeElement
+      expect(document.activeElement).toBe(
+        screen.getByRole('combobox', { name: 'Is it accounted for in starting area?' }),
+      );
+
+      // Delete the row with the keyboard from the focused action button.
+      screen.getByRole('button', { name: 'Delete' }).focus();
+      await user.keyboard('{Enter}');
+
+      expect(screen.getByText('No road sections yet.')).toBeTruthy();
+    });
+
     it('shouldDeleteTheRow', async () => {
       const user = userEvent.setup();
       render(
@@ -316,6 +344,30 @@ describe('RoadSectionsTable', () => {
 
       expect(screen.getByText('This field is required.')).toBeTruthy();
     });
+
+    it('shouldShowTheRequiredError_forASelect_onlyAfterBlur', async () => {
+      const user = userEvent.setup();
+      render(<Harness initialRows={[makeRow()]} />);
+
+      await user.click(screen.getByRole('combobox', { name: 'Road surface status' }));
+      expect(screen.queryByText('This field is required.')).toBeNull();
+
+      await user.tab();
+
+      expect(screen.getByText('This field is required.')).toBeTruthy();
+    });
+
+    it('shouldKeepTheValueAndShowTheNumberError_whenAStationIsNotANumber', async () => {
+      const user = userEvent.setup();
+      render(<Harness initialRows={[makeRow()]} />);
+
+      const start = screen.getByRole('textbox', { name: 'Section starts from road station (m)' });
+      await user.type(start, 'abc');
+      await user.tab();
+
+      expect((start as HTMLInputElement).value).toBe('abc');
+      expect(screen.getByText('Enter a number.')).toBeTruthy();
+    });
   });
 
   describe('pagination', () => {
@@ -392,6 +444,25 @@ describe('RoadSectionsTable', () => {
       expect(within(table).queryByRole('combobox')).toBeNull();
       expect(within(table).queryByRole('button')).toBeNull();
       expect(screen.queryByRole('button', { name: 'Add road section' })).toBeNull();
+    });
+
+    it('shouldRenderAnEmptyReadOnlyTable_withoutTheAddControl', () => {
+      render(<Harness mode="read-only" initialRows={[]} />);
+
+      expect(screen.getByText('No road sections yet.')).toBeTruthy();
+      expect(screen.getByText('0 of 0 items')).toBeTruthy();
+      expect(screen.queryByRole('button', { name: 'Add road section' })).toBeNull();
+    });
+
+    it('shouldFallBackToTheStoredValue_whenTheCuttingAuthorityOptionIsUnknown', () => {
+      render(
+        <Harness
+          mode="read-only"
+          initialRows={[makeRow({ cuttingAuthorityMarkSequenceNo: '99' })]}
+        />,
+      );
+
+      expect(screen.getByText('99')).toBeTruthy();
     });
   });
 });

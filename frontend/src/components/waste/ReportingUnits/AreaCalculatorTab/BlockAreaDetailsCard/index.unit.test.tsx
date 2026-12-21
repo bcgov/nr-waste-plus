@@ -164,9 +164,26 @@ describe('BlockAreaDetailsCard', () => {
         (screen.getByRole('textbox', { name: 'Net waste area (ha)' }) as HTMLInputElement).value,
       ).toBe('');
     });
+
+    it('shouldRenderEachOtherWarningOnce_whenWarningsRepeat', () => {
+      render(<Harness initialRows={[makeRow({ warnings: ['Check area', 'Check area'] })]} />);
+
+      expect(screen.getAllByText('Check area')).toHaveLength(1);
+    });
   });
 
   describe('numeric values', () => {
+    it('shouldKeepValueAndMarkInvalid_whenTheValueIsNotANumber', async () => {
+      const user = userEvent.setup();
+      render(<Harness initialRows={[makeRow()]} />);
+
+      const input = screen.getByRole('textbox', { name: 'Net waste area (ha)' });
+      await user.type(input, 'abc');
+
+      expect((input as HTMLInputElement).value).toBe('abc');
+      expect(screen.getByText('Enter a number.')).toBeTruthy();
+    });
+
     it('shouldKeepValueAndMarkInvalid_whenMoreThanThreeDecimals', async () => {
       const user = userEvent.setup();
       render(<Harness initialRows={[makeRow()]} />);
@@ -255,6 +272,14 @@ describe('BlockAreaDetailsCard', () => {
       // it is not editable.
       expect(screen.getAllByRole('button')).toHaveLength(1);
       expect(screen.getByRole('button', { name: 'FTA prefill' })).toBeTruthy();
+    });
+
+    it('shouldRenderThePlaceholder_forEveryEmptyValue_neverACoercedZero', () => {
+      render(<Harness mode="read-only" initialRows={[makeRow()]} />);
+
+      // Starting area, road permit mark and the four area fields are empty.
+      expect(screen.getAllByText('--')).toHaveLength(6);
+      expect(screen.queryByText('0')).toBeNull();
     });
   });
 

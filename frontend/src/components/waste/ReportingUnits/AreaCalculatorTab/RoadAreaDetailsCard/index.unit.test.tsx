@@ -85,6 +85,25 @@ describe('RoadAreaDetailsCard', () => {
       expect((average as HTMLInputElement).value).toBe('4.5');
     });
 
+    it('shouldUpdateOnlyTheEditedWidth', async () => {
+      const user = userEvent.setup();
+      render(<Harness />);
+
+      const external = screen.getByRole('textbox', {
+        name: 'Total external road RoW width (m)',
+      });
+      await user.type(external, '2');
+
+      expect((external as HTMLInputElement).value).toBe('2');
+      expect(
+        (
+          screen.getByRole('textbox', {
+            name: 'Average built road surface width (m)',
+          }) as HTMLInputElement
+        ).value,
+      ).toBe('');
+    });
+
     it('shouldRenderSummaries_inReadOnlyMode_withoutEditableControls', () => {
       render(
         <Harness

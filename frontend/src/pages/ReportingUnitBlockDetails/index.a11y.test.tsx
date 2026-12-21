@@ -145,4 +145,74 @@ test.describe('<ReportingUnitBlockDetailsPage />', () => {
     await expect(page.getByRole('combobox', { name: /Harvest method for/ })).toHaveCount(0);
     await runA11yAudit(page, undefined);
   });
+
+  /* eslint-disable testing-library/prefer-screen-queries -- Playwright specs query `page`, not a Testing Library render result; the rule misfires here exactly as it does in the e2e specs, where eslint.config.js disables it. */
+  test('audits the area calculator tab', async ({ page }) => {
+    await mockApiResponses(page, `reporting-units/${RU_ID}/${BLOCK_ID}`, 200, 'application/json', {
+      ...richBlockDetailsPayload,
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await injectAxe(page);
+
+    await page.getByRole('button', { name: 'Go to area calculator' }).click();
+
+    await expect(page.getByRole('tab', { name: 'Area calculator' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(page.getByRole('heading', { level: 2, name: 'Area calculator' })).toBeVisible();
+    await runA11yAudit(page, undefined);
+  });
+
+  test('supports a keyboard-only path through the area calculator road table', async ({ page }) => {
+    // Enter on the summary-card action selects the tab without a pointer.
+    await page.getByRole('button', { name: 'Go to area calculator' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('tab', { name: 'Area calculator' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    const roadName = page.getByRole('textbox', {
+      name: 'Road name for section of road assessed',
+    });
+    await expect(roadName).toHaveCount(0);
+
+    // Enter on the add control appends a row and moves focus into it.
+    await page.getByRole('button', { name: 'Add road section' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(roadName).toHaveCount(1);
+    await expect(roadName).toBeFocused();
+
+    // Tab walks to the next control in the row.
+    await page.keyboard.press('Tab');
+    await expect(
+      page.getByRole('combobox', { name: 'Is it accounted for in starting area?' }),
+    ).toBeFocused();
+
+    // Enter on the focused delete action removes the row again.
+    await page.getByRole('button', { name: 'Delete' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(roadName).toHaveCount(0);
+    await expect(page.getByText('No road sections yet.')).toBeVisible();
+
+    await runA11yAudit(page, undefined);
+  });
+
+  test('audits the read-only area calculator for a submitted block', async ({ page }) => {
+    await mockApiResponses(page, `reporting-units/${RU_ID}/${BLOCK_ID}`, 200, 'application/json', {
+      ...richBlockDetailsPayload,
+      state: 'SUBMITTED',
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await injectAxe(page);
+
+    await page.getByRole('button', { name: 'Go to area calculator' }).click();
+
+    const areaPanel = page.getByRole('tabpanel', { name: 'Area calculator' });
+    await expect(areaPanel.getByText('Read only')).toBeVisible();
+    await expect(areaPanel.getByRole('button', { name: 'Add road section' })).toHaveCount(0);
+    await runA11yAudit(page, undefined);
+  });
+  /* eslint-enable testing-library/prefer-screen-queries */
 });
