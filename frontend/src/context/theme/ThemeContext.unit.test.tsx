@@ -153,6 +153,53 @@ describe('ThemeContext', () => {
     expect(document.documentElement.dataset.carbonTheme).toBe('g10');
   });
 
+  it('ignores toggleTheme while preferences have not loaded', async () => {
+    const user = userEvent.setup();
+    // Never-settling GET keeps the preference query in the loading state.
+    (APIs.user.getUserPreferences as Mock).mockReturnValue(new Promise(() => {}));
+    (APIs.user.updateUserPreferences as Mock).mockResolvedValue({});
+    renderWithProviders();
+
+    await user.click(screen.getByText('Toggle'));
+
+    expect(screen.getByTestId('theme-value').textContent).toBe('g10');
+    expect(document.documentElement.dataset.carbonTheme).toBe('g10');
+    expect(screen.getByTestId('app-announcer').textContent).toBe('');
+    expect(APIs.user.updateUserPreferences).not.toHaveBeenCalled();
+  });
+
+  it('ignores toggleTheme when the preference GET failed', async () => {
+    const user = userEvent.setup();
+    (APIs.user.getUserPreferences as Mock).mockRejectedValue(new Error('network down'));
+    (APIs.user.updateUserPreferences as Mock).mockResolvedValue({});
+    renderWithProviders();
+
+    await waitFor(() => {
+      expect(APIs.user.getUserPreferences).toHaveBeenCalled();
+    });
+    await user.click(screen.getByText('Toggle'));
+
+    expect(screen.getByTestId('theme-value').textContent).toBe('g10');
+    expect(screen.getByTestId('app-announcer').textContent).toBe('');
+    expect(APIs.user.updateUserPreferences).not.toHaveBeenCalled();
+  });
+
+  it('falls back to g10 when the loaded record has no theme', async () => {
+    (APIs.user.getUserPreferences as Mock).mockResolvedValueOnce({
+      panels: [{ id: 'district' }],
+    });
+    renderWithProviders();
+
+    await waitFor(() => {
+      expect(APIs.user.getUserPreferences).toHaveBeenCalled();
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('theme-value').textContent).toBe('g10');
+    });
+    expect(document.documentElement.dataset.carbonTheme).toBe('g10');
+    expect(document.documentElement.dataset.carbonTheme).not.toBe('undefined');
+  });
+
   it('throws if useTheme is used outside of ThemeProvider', async () => {
     expect(() => render(<TestComponent />)).toThrow('useTheme must be used within a ThemeProvider');
   });

@@ -25,18 +25,19 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   // preferences have loaded. Adopting before `isLoaded` permanently latches the
   // default and discards the persisted theme on every reload. Reset the override
   // flag while a new user's preferences are loading so an account switch also
-  // adopts the right theme.
+  // adopts the right theme. A loaded record may omit `theme` (e.g. it only holds
+  // table settings), so fall back to 'g10' rather than adopting `undefined`.
   useEffect(() => {
     if (!isLoaded) {
       userOverrideRef.current = false;
       return;
     }
-    if (!userOverrideRef.current && userPreference?.theme) {
-      setTheme(userPreference.theme);
+    if (!userOverrideRef.current) {
+      setTheme(userPreference.theme ?? 'g10');
     }
-  }, [isLoaded, userPreference?.theme]);
+  }, [isLoaded, userPreference.theme]);
 
-  const activeTheme: CarbonTheme = theme ?? (isLoaded ? userPreference.theme : 'g10');
+  const activeTheme: CarbonTheme = theme ?? (isLoaded ? (userPreference.theme ?? 'g10') : 'g10');
 
   useLayoutEffect(() => {
     document.documentElement.dataset.carbonTheme = activeTheme;
@@ -49,6 +50,11 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     };
 
     const toggleTheme = () => {
+      // Saving before the record loads would PUT a theme-only object and erase
+      // the stored district/table settings. Ignore the toggle until the load succeeds.
+      if (!isLoaded) {
+        return;
+      }
       const nextTheme = activeTheme === 'g10' ? 'g100' : 'g10';
       setUserTheme(nextTheme);
       announce(nextTheme === 'g100' ? 'Dark mode enabled' : 'Light mode enabled');
@@ -62,7 +68,7 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
       setTheme: setUserTheme,
       toggleTheme,
     };
-  }, [activeTheme, updatePreferences, announce]);
+  }, [activeTheme, isLoaded, updatePreferences, announce]);
 
   return (
     <ThemeContext.Provider value={contextValue}>

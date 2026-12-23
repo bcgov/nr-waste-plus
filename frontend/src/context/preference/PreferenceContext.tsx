@@ -7,7 +7,7 @@ import type { UserPreference } from '@/types/preference.types';
  *
  * @property {UserPreference} userPreference - The current user preferences object.
  * @property {(preference: Partial<UserPreference>) => void} updatePreferences - Function to update user preferences. Accepts a partial UserPreference object.
- * @property {boolean} isLoaded - Indicates if the preferences have been loaded from storage or API.
+ * @property {boolean} isLoaded - True only when the saved preferences were fetched successfully. False while loading and after a failed fetch.
  */
 export type PreferenceContextType = {
   /** The current user preferences object. */
@@ -17,7 +17,10 @@ export type PreferenceContextType = {
    * @param preference Partial user preference object to update.
    */
   updatePreferences: (preference: Partial<UserPreference>) => void;
-  /** Indicates if the preferences have been loaded from storage or API. */
+  /**
+   * True only when the saved preferences were fetched successfully. False while loading and after a failed fetch,
+   * so callers can avoid saving a partial record over the stored one.
+   */
   isLoaded: boolean;
 };
 

@@ -72,6 +72,14 @@ describe('PreferenceProvider', () => {
     expect(screen.getByTestId('theme').textContent).toBe('g90');
   });
 
+  it('keeps isLoaded false when the preference GET fails', async () => {
+    (loadUserPreference as Mock).mockRejectedValue(new Error('network down'));
+    renderWithProviders(undefined);
+    await waitFor(() => expect(loadUserPreference).toHaveBeenCalled());
+    await waitFor(() => expect(screen.getByTestId('loaded').textContent).toBe('false'));
+    expect(screen.getByTestId('theme').textContent).toBe('g10');
+  });
+
   it('updates preferences and calls mutate', async () => {
     const user = userEvent.setup();
     (loadUserPreference as Mock).mockResolvedValue({ theme: 'g10' });

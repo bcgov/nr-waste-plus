@@ -15,7 +15,7 @@ export const PreferenceProvider: FC<PreferenceProviderProps> = ({ children }) =>
   const user = auth?.user;
   const isAuthLoading = auth?.isLoading ?? false;
   const userId = user?.userName ?? user?.providerUsername;
-  const { isFetched, data } = useQuery({
+  const { isSuccess, data } = useQuery({
     queryKey: queryKeys.preference.userPreference(userId),
     queryFn: loadUserPreference,
     enabled: auth ? !isAuthLoading && userId !== undefined : true,
@@ -97,9 +97,9 @@ export const PreferenceProvider: FC<PreferenceProviderProps> = ({ children }) =>
     () => ({
       userPreference: livePreference ?? initialValue,
       updatePreferences,
-      isLoaded: isFetched,
+      isLoaded: isSuccess,
     }),
-    [livePreference, updatePreferences, isFetched],
+    [livePreference, updatePreferences, isSuccess],
   );
 
   return <PreferenceContext.Provider value={contextValue}>{children}</PreferenceContext.Provider>;
