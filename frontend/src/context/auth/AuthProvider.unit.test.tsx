@@ -9,14 +9,6 @@ import { AuthProvider, preserveRolesReference } from './AuthProvider';
 
 import type { User } from 'oidc-client-ts';
 
-const activityService = vi.hoisted(() => ({
-  isUserActive: vi.fn<() => boolean>(),
-  startActivityTracking: vi.fn<() => () => void>(),
-  resetActivityTracking: vi.fn<() => void>(),
-}));
-
-vi.mock('@/services/activity', () => activityService);
-
 const keycloakService = vi.hoisted(() => ({
   ensureFreshUser: vi.fn<() => Promise<User | null>>(),
   getStoredUser: vi.fn<() => Promise<User | null>>(),
@@ -78,8 +70,6 @@ const renderWithProvider = () => {
 describe('AuthProvider', () => {
   beforeEach(() => {
     vi.clearAllMocks();
-    activityService.isUserActive.mockReturnValue(true);
-    activityService.startActivityTracking.mockReturnValue(() => undefined);
     keycloakService.getStoredUser.mockResolvedValue(null);
     keycloakService.ensureFreshUser.mockResolvedValue(null);
     keycloakService.removeUserLocally.mockResolvedValue(undefined);
@@ -129,14 +119,16 @@ describe('AuthProvider', () => {
     expect(context.current?.renewalError).toBeUndefined();
   });
 
-  it('lets an idle user expire locally without calling renew', async () => {
-    activityService.isUserActive.mockReturnValue(false);
-    mockSession(fakeOidcUser({ expired: true, expires_at: Math.floor(Date.now() / 1000) - 10 }));
+  it('renews an idle user while the SSO refresh token is still valid', async () => {
+    const renewed = fakeOidcUser({ expires_at: Math.floor(Date.now() / 1000) + 600 });
+    mockSession(fakeOidcUser({ expires_at: Math.floor(Date.now() / 1000) + 10 }));
+    keycloakService.ensureFreshUser.mockResolvedValue(renewed);
     const context = await renderWithProvider();
 
-    expect(keycloakService.ensureFreshUser).not.toHaveBeenCalled();
-    expect(keycloakService.removeUserLocally).toHaveBeenCalledTimes(1);
-    expect(context.current?.user).toBeUndefined();
+    expect(keycloakService.ensureFreshUser).toHaveBeenCalledTimes(1);
+    expect(keycloakService.removeUserLocally).not.toHaveBeenCalled();
+    expect(context.current?.isLoggedIn).toBe(true);
+    expect(context.current?.userToken()).toBe(renewed.access_token);
   });
 
   it('schedules the next evaluation from the refreshed token expiry', async () => {
