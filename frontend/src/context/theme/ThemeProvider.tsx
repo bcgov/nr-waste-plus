@@ -37,7 +37,11 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     }
   }, [isLoaded, userPreference.theme]);
 
-  const activeTheme: CarbonTheme = theme ?? (isLoaded ? (userPreference.theme ?? 'g10') : 'g10');
+  // Gate on `isLoaded` first rather than letting `theme` win: on an account switch the
+  // preference query moves to the new user's key, so `isLoaded` drops to false while
+  // `theme` still holds the previous user's value. Preferring the retained state here
+  // would paint the old theme until the new record resolves.
+  const activeTheme: CarbonTheme = isLoaded ? (theme ?? userPreference.theme ?? 'g10') : 'g10';
 
   useLayoutEffect(() => {
     document.documentElement.dataset.carbonTheme = activeTheme;

@@ -2,13 +2,17 @@ import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/dom';
 import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { type ReactNode, useState } from 'react';
 import { describe, it, expect, vi, type Mock, beforeEach } from 'vitest';
 
 import { queryKeys } from '@/config/react-query/queryKeys';
 import { makeTestQueryClient } from '@/config/tests/renderWithApp';
 import AnnouncerProvider from '@/context/announcer/AnnouncerProvider';
+import { AuthContext } from '@/context/auth/AuthContext';
 import { PreferenceProvider } from '@/context/preference/PreferenceProvider';
+import { usePreference } from '@/context/preference/usePreference';
 import APIs from '@/services/APIs';
+import { type FamLoginUser } from '@/types/auth.types';
 import { CARBON_THEMES } from '@/types/preference.types';
 
 import { ThemeProvider } from './ThemeProvider';
@@ -45,6 +49,34 @@ const RefetchErrorProbe = () => {
     enabled: false,
   });
   return <span data-testid="refetch-error">{String(isError)}</span>;
+};
+
+// Renders the preference query's loaded flag so a test can wait for an account switch
+// to reach the loading state before asserting which theme is on screen.
+const LoadedProbe = () => {
+  const { isLoaded } = usePreference();
+  return <span data-testid="preference-loaded">{String(isLoaded)}</span>;
+};
+
+// Stands in for AuthProvider with a user that can be swapped, which moves the
+// preference query to a new key and is what an account switch does in the app.
+const SwitchableAuth = ({ children }: { children: ReactNode }) => {
+  const [userName, setUserName] = useState('user-a');
+  const auth = {
+    user: { userName } as FamLoginUser,
+    isLoggedIn: true,
+    isLoading: false,
+    login: () => {},
+    logout: () => {},
+    userToken: () => undefined,
+    getClients: () => [],
+  };
+  return (
+    <AuthContext.Provider value={auth}>
+      <button onClick={() => setUserName('user-b')}>Switch account</button>
+      {children}
+    </AuthContext.Provider>
+  );
 };
 
 const renderWithProviders = () => {
@@ -215,6 +247,41 @@ describe('ThemeContext', () => {
     expect(APIs.user.getUserPreferences).toHaveBeenCalledTimes(2);
     expect(screen.getByTestId('theme-value').textContent).toBe('g100');
     expect(document.documentElement.dataset.carbonTheme).toBe('g100');
+  });
+
+  it('reverts to the loading fallback while a new account loads its preferences', async () => {
+    const user = userEvent.setup();
+    (APIs.user.getUserPreferences as Mock).mockResolvedValueOnce({ theme: 'g100' });
+    (APIs.user.updateUserPreferences as Mock).mockResolvedValue({});
+    const qc = makeTestQueryClient();
+    render(
+      <AnnouncerProvider>
+        <QueryClientProvider client={qc}>
+          <SwitchableAuth>
+            <PreferenceProvider>
+              <ThemeProvider>
+                <TestComponent />
+                <LoadedProbe />
+              </ThemeProvider>
+            </PreferenceProvider>
+          </SwitchableAuth>
+        </QueryClientProvider>
+      </AnnouncerProvider>,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('theme-value').textContent).toBe('g100');
+    });
+
+    // The incoming account's record is still in flight, which is the window where the
+    // outgoing user's dark theme used to stay painted.
+    (APIs.user.getUserPreferences as Mock).mockReturnValue(new Promise(() => {}));
+    await user.click(screen.getByText('Switch account'));
+
+    await waitFor(() => {
+      expect(screen.getByTestId('preference-loaded').textContent).toBe('false');
+    });
+    expect(screen.getByTestId('theme-value').textContent).toBe('g10');
+    expect(document.documentElement.dataset.carbonTheme).toBe('g10');
   });
 
   it('ignores toggleTheme when the preference GET failed', async () => {
