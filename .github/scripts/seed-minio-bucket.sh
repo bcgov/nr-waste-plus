@@ -19,6 +19,17 @@ ocq() {
   timeout "${OC_CALL_TIMEOUT}" "${OC[@]}" "$@"
 }
 
+# Diagnostics belong in a file, never in a captured value. `oc` writes its token
+# warning to stderr and JSONPath output carries no trailing newline, so a merged
+# `2>&1` capture could yield `1/0Warning: use TokenRequest tokens...` as one line.
+# Anchored parsing then discarded a valid success and the Job timed out in the
+# watcher even though the cluster had finished it.
+if ! OC_ERR_FILE=$(mktemp -t seed-minio-stderr.XXXXXX 2>/dev/null) || [ -z "${OC_ERR_FILE}" ]; then
+  OC_ERR_FILE="${TMPDIR:-/tmp}/seed-minio-stderr.$$"
+  : > "${OC_ERR_FILE}" 2>/dev/null || OC_ERR_FILE=/dev/null
+fi
+trap 'case "${OC_ERR_FILE}" in ""|/dev/null) ;; *) rm -f "${OC_ERR_FILE}" ;; esac' EXIT
+
 retry() {
   local attempts="$1"
   shift
@@ -69,8 +80,8 @@ create_job() {
   # folding stderr into the captured value made a correctly detached Job look
   # like it still had an owner and failed this step on all eight retries.
   if ! owner=$(ocq get job "${JOB_NAME}" -n "${OC_NAMESPACE}" \
-    -o jsonpath='{.metadata.ownerReferences[*].name}' 2>/dev/null); then
-    echo "::error::Could not read ${JOB_NAME} to confirm it is detached from cronjob/${JOB_TEMPLATE}."
+    -o jsonpath='{.metadata.ownerReferences[*].name}' 2>"${OC_ERR_FILE}"); then
+    echo "::error::Could not read ${JOB_NAME} to confirm it is detached from cronjob/${JOB_TEMPLATE}: $(tr '\r\n' '  ' < "${OC_ERR_FILE}")"
     return 1
   fi
   if [ -n "${owner}" ]; then
@@ -110,19 +121,19 @@ wait_for_job() {
   local job="$1"
   local limit="$2"
   local deadline=$(( $(date +%s) + limit ))
-  local out counts succeeded_count failed_count detail
+  local counts succeeded_count failed_count detail
   local poll_interval=2
   local missing_reads=0
   succeeded=0
   failed=0
 
   while [ "$(date +%s)" -lt "${deadline}" ]; do
-    if ! out=$(ocq get job "${job}" -n "${OC_NAMESPACE}" \
-      -o jsonpath='{.status.succeeded}/{.status.failed}' 2>&1); then
-      # Keep stderr. A Job that was collected, an expired token and an
-      # unreachable API server used to look identical here, and only the first
-      # of them can already mean the check passed.
-      detail=$(printf '%s' "${out}" | tr '\n' ' ')
+    if ! counts=$(ocq get job "${job}" -n "${OC_NAMESPACE}" \
+      -o jsonpath='{.status.succeeded}/{.status.failed}' 2>"${OC_ERR_FILE}"); then
+      # Read stderr, but from its own stream. A collected Job, an expired token
+      # and an unreachable API server used to look identical here, and only the
+      # first of them can already mean the check passed.
+      detail=$(tr '\r\n' '  ' < "${OC_ERR_FILE}")
       if printf '%s' "${detail}" | grep -qi "not found"; then
         missing_reads=$(( missing_reads + 1 ))
         echo "Job ${job} is not readable (missing read ${missing_reads}/3)..."
@@ -138,25 +149,25 @@ wait_for_job() {
         missing_reads=0
         echo "Could not read job ${job}: ${detail}"
       fi
+      poll_interval=$(( poll_interval < 10 ? poll_interval * 2 : 10 ))
       sleep "${poll_interval}"
       continue
     fi
     missing_reads=0
-    # Select the payload by shape rather than position: 2>&1 folds oc's token
-    # warning and memcache lines into the same capture, so the last line is not
-    # reliably the jsonpath output.
-    counts=$(printf '%s\n' "${out}" | grep -E '^[0-9]*/[0-9]*$' | tail -n 1)
-    case "${counts}" in
-      */*)
-        succeeded_count="${counts%%/*}"
-        failed_count="${counts##*/}"
-        ;;
-      *)
-        echo "Unexpected status payload for ${job}: ${counts}"
-        sleep "${poll_interval}"
-        continue
-        ;;
-    esac
+    # `.status.failed` is absent while a Job has no failures, so the real payload
+    # is "1/" on success and "0/" while running, not "1/0". A regex requiring a
+    # digit after the slash rejects both and would time out a passing Job. Accept
+    # an empty side, and take the last line in case stdout ever carries more than
+    # the jsonpath output.
+    counts=$(printf '%s\n' "${counts}" | tail -n 1)
+    if ! printf '%s' "${counts}" | grep -qE '^[0-9]*/[0-9]*$'; then
+      echo "Unexpected status payload for ${job}: [${counts}] $(tr '\r\n' '  ' < "${OC_ERR_FILE}")"
+      poll_interval=$(( poll_interval < 10 ? poll_interval * 2 : 10 ))
+      sleep "${poll_interval}"
+      continue
+    fi
+    succeeded_count="${counts%%/*}"
+    failed_count="${counts##*/}"
     succeeded_count="${succeeded_count:-0}"
     failed_count="${failed_count:-0}"
     if [ "${succeeded_count}" -ge 1 ] || [ "${failed_count}" -ge 1 ]; then
