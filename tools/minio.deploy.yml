@@ -331,6 +331,12 @@ objects:
   # one-off Job from it with `oc create job --from=cronjob/...`, which keeps
   # the presigned PUT/GET check inside the cluster where the MinIO service DNS
   # name and network path match what the backend signs for.
+  #
+  # `suspend` is what stops it firing. The previous schedule, "0 0 31 2 *"
+  # ("31 February never occurs"), is rejected by this cluster: the controller
+  # logs `InvalidSchedule: ... time difference between two schedules is less
+  # than 1 second` on every sync, so the object never settles and it keeps
+  # reporting the workflow-created Jobs as foreign (`UnexpectedJob`).
   - kind: CronJob
     apiVersion: batch/v1
     metadata:
@@ -339,11 +345,19 @@ objects:
         app: ${NAME}-${ZONE}
         cronjob: ${NAME}-${ZONE}-${COMPONENT}
     spec:
-      # 31 February never occurs; the workflow is the only trigger.
-      schedule: "0 0 31 2 *"
+      schedule: "0 0 4 2 *"
+      suspend: true
       concurrencyPolicy: Forbid
-      successfulJobsHistoryLimit: 1
-      failedJobsHistoryLimit: 3
+      # A Job made with `oc create job --from=cronjob` carries a controller
+      # ownerReference back to this template, so these limits act as a garbage
+      # collector across every concurrent PR: one run finishing deleted another
+      # run's Job while that pipeline was still polling it, and the check then
+      # reported a passing test as `succeeded=0, failed=0`. The workflow now
+      # removes that ownerReference and `ttlSecondsAfterFinished` below is the
+      # real cleanup, so these numbers are only a second line of defence and
+      # are deliberately above the number of PRs that can run at once.
+      successfulJobsHistoryLimit: 50
+      failedJobsHistoryLimit: 50
       jobTemplate:
         metadata:
           labels:
