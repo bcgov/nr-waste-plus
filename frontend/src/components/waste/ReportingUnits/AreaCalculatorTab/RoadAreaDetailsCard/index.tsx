@@ -1,4 +1,4 @@
-import { TextInput } from '@carbon/react';
+import { Column, Grid, TextInput } from '@carbon/react';
 import { type FC } from 'react';
 
 import ReadonlyInput from '@/components/Form/ReadonlyInput';
@@ -52,10 +52,12 @@ export interface RoadAreaDetailsCardProps {
  * Road area details card (issue #1624).
  *
  * Renders the three road width fields and the Road lengths and areas table.
- * Form mode makes the widths editable inputs; read-only mode renders them as
- * summaries through `ReadonlyInput` (D-022) and the table drops every
- * editable control and row action. Width values stay numeric text - `''` is
- * "not entered" and `0` is a value.
+ * Layout follows the first-tab card pattern: a `detail-header-grid` heading and
+ * Carbon `Grid`/`Column` responsive spans, so no card-local column template or
+ * fixed design width is needed. Form mode makes the widths editable inputs;
+ * read-only mode renders them as summaries through `ReadonlyInput` (D-022) and
+ * the table drops every editable control and row action. Width values stay
+ * numeric text - `''` is "not entered" and `0` is a value.
  */
 const RoadAreaDetailsCard: FC<RoadAreaDetailsCardProps> = ({
   sections,
@@ -68,34 +70,41 @@ const RoadAreaDetailsCard: FC<RoadAreaDetailsCardProps> = ({
   const isReadOnly = mode === 'read-only';
 
   return (
-    <section className="road-area-details-card" aria-label="Road area details">
-      <div className="road-area-details-card__header">
-        <h2 className="road-area-details-card__title">Road area details</h2>
-        <p className="road-area-details-card__helper">
-          Use the Road Lengths and Areas table to enter average road surface widths and section
-          lengths
-        </p>
-      </div>
-      <div className="road-area-details-card__widths">
+    <section className="road-area-details-card" aria-labelledby="road-area-details-heading">
+      <Grid className="detail-header-grid road-area-details-card__header-grid">
+        <Column lg={12} md={8} sm={4} className="road-area-details-card__title-column">
+          <h2 id="road-area-details-heading" className="road-area-details-card__title">
+            Road area details
+          </h2>
+          <p className="road-area-details-card__helper">
+            Use the Road Lengths and Areas table to enter average road surface widths and section
+            lengths
+          </p>
+        </Column>
+      </Grid>
+      <Grid className="road-area-details-card__widths-grid" withRowGap>
         {ROAD_WIDTH_FIELDS.map(({ key, label }) => {
           const id = `road-width-${key}`;
 
-          return isReadOnly ? (
-            <ReadonlyInput key={key} id={id} label={label}>
-              {widths[key] || undefined}
-            </ReadonlyInput>
-          ) : (
-            <TextInput
-              key={key}
-              id={id}
-              labelText={label}
-              value={widths[key]}
-              inputMode="decimal"
-              onChange={(event) => onWidthsChange({ ...widths, [key]: event.target.value })}
-            />
+          return (
+            <Column key={key} max={3} xlg={4} lg={5} md={4} sm={4}>
+              {isReadOnly ? (
+                <ReadonlyInput id={id} label={label}>
+                  {widths[key] || undefined}
+                </ReadonlyInput>
+              ) : (
+                <TextInput
+                  id={id}
+                  labelText={label}
+                  value={widths[key]}
+                  inputMode="decimal"
+                  onChange={(event) => onWidthsChange({ ...widths, [key]: event.target.value })}
+                />
+              )}
+            </Column>
           );
         })}
-      </div>
+      </Grid>
       <RoadSectionsTable
         rows={sections}
         mode={mode}

@@ -48,7 +48,7 @@ const Harness = ({
   mode?: 'form' | 'read-only';
 }) => {
   const [rows, setRows] = useState(initialRows);
-  return <BlockAreaDetailsCard rows={rows} mode={mode} onChange={setRows} />;
+  return <BlockAreaDetailsCard initialRows={rows} mode={mode} onChange={setRows} />;
 };
 
 describe('BlockAreaDetailsCard', () => {
@@ -286,7 +286,7 @@ describe('BlockAreaDetailsCard', () => {
     it('shouldReceiveTheCompleteNextRows_whenAValueIsEdited', async () => {
       const user = userEvent.setup();
       const onChange = vi.fn();
-      render(<BlockAreaDetailsCard rows={[makeRow()]} mode="form" onChange={onChange} />);
+      render(<BlockAreaDetailsCard initialRows={[makeRow()]} mode="form" onChange={onChange} />);
 
       await user.type(screen.getByRole('textbox', { name: 'Starting area from FTA (ha)' }), '7');
 

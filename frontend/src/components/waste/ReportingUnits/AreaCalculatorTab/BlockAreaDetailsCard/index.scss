@@ -1,4 +1,3 @@
-@use '@carbon/react/scss/breakpoint' as *;
 @use '@carbon/react/scss/spacing' as *;
 @use '@carbon/type';
 @use '@carbon/styles/scss/border-radius' as *;
@@ -12,7 +11,15 @@
   border-radius: $border-radius-08;
   background-color: var(--cds-background);
 
-  &__header {
+  // The form twin wraps its grids in a real <form> (first-tab editable card);
+  // the card's vertical rhythm continues through that element.
+  &__form {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-06;
+  }
+
+  &__title-column {
     display: flex;
     flex-direction: column;
     gap: $spacing-02;
@@ -31,30 +38,19 @@
     color: var(--cds-text-secondary);
   }
 
-  &__form {
-    display: flex;
-    flex-direction: column;
-    gap: $spacing-06;
+  // Responsive widths ride the Column breakpoint spans (first-tab pattern), so
+  // the grids carry no column template of their own. The start gutter is
+  // neutralised like the first-tab editable grids so the first field lines up
+  // with the card's content edge; wrapped rows use the Grid's `withRowGap`.
+  &__starting-area-grid,
+  &__fields-grid {
+    --cds-grid-gutter-start: 0;
   }
 
   &__mark-row {
     display: flex;
     flex-direction: column;
     gap: $spacing-05;
-  }
-
-  // One 6-column grid for the starting-area row and every mark row so all
-  // labels and values share the same vertical gridlines (first-tab card rhythm).
-  // The first track matches the captured 15.3125rem FTA combo width.
-  &__row {
-    display: grid;
-    grid-template-columns: 15.3125rem repeat(5, minmax(0, 1fr));
-    gap: $spacing-05 $spacing-06;
-    align-items: start;
-  }
-
-  &__field {
-    min-width: 0;
   }
 
   &__prefill {
@@ -80,21 +76,5 @@
     list-style: none;
     margin: 0;
     padding: 0;
-  }
-}
-
-@include breakpoint-down(lg) {
-  .block-area-details-card {
-    &__row {
-      grid-template-columns: repeat(3, minmax(0, 1fr));
-    }
-  }
-}
-
-@include breakpoint-down(md) {
-  .block-area-details-card {
-    &__row {
-      grid-template-columns: minmax(0, 1fr);
-    }
   }
 }

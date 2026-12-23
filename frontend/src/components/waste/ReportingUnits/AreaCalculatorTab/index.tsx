@@ -1,6 +1,8 @@
+import { Column, Grid } from '@carbon/react';
 import { useState, type FC } from 'react';
 
-import BlockAreaDetailsCard, { getAreaInvalidText } from './BlockAreaDetailsCard';
+import BlockAreaDetailsCard from './BlockAreaDetailsCard';
+import { getAreaInvalidText } from './BlockAreaDetailsCard/utils';
 import RoadAreaDetailsCard from './RoadAreaDetailsCard';
 
 import type { RoadSelectOption } from './RoadSectionsTable';
@@ -249,7 +251,11 @@ const AreaCalculatorTab: FC<AreaCalculatorTabProps> = ({ model }) => {
 
   return (
     <div className="area-calculator-tab">
-      <BlockAreaDetailsCard rows={blockRows} mode={model.mode} onChange={handleBlockRowsChange} />
+      <BlockAreaDetailsCard
+        initialRows={model.blockRows}
+        mode={model.mode}
+        onChange={handleBlockRowsChange}
+      />
       <RoadAreaDetailsCard
         sections={roadSections}
         widths={roadWidths}
@@ -259,9 +265,13 @@ const AreaCalculatorTab: FC<AreaCalculatorTabProps> = ({ model }) => {
         onWidthsChange={setRoadWidths}
       />
       <section className="area-calculator-tab__total-card" aria-label="Total">
-        <p className="area-calculator-tab__total" data-testid="area-calculator-total">
-          Total net waste area: {totalText} ha
-        </p>
+        <Grid className="detail-header-grid area-calculator-tab__total-grid">
+          <Column lg={12} md={8} sm={4}>
+            <p className="area-calculator-tab__total" data-testid="area-calculator-total">
+              Total net waste area: {totalText} ha
+            </p>
+          </Column>
+        </Grid>
       </section>
     </div>
   );

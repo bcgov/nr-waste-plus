@@ -1,4 +1,3 @@
-@use '@carbon/react/scss/breakpoint' as *;
 @use '@carbon/react/scss/spacing' as *;
 @use '@carbon/type';
 @use '@carbon/styles/scss/border-radius' as *;
@@ -17,7 +16,7 @@
   border-radius: $border-radius-08;
   background-color: var(--cds-background);
 
-  &__header {
+  &__title-column {
     display: flex;
     flex-direction: column;
     gap: $spacing-02;
@@ -36,26 +35,11 @@
     color: var(--cds-text-secondary);
   }
 
-  &__widths {
-    display: grid;
-    gap: $spacing-05 $spacing-06;
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-@include breakpoint-down(lg) {
-  .road-area-details-card {
-    &__widths {
-      grid-template-columns: repeat(2, minmax(0, 1fr));
-    }
-  }
-}
-
-@include breakpoint-down(md) {
-  .road-area-details-card {
-    &__widths {
-      grid-template-columns: minmax(0, 1fr);
-    }
+  // Responsive widths ride the Column breakpoint spans (first-tab pattern), so
+  // the grid carries no column template of its own; the start gutter is
+  // neutralised like the first-tab editable grids.
+  &__widths-grid {
+    --cds-grid-gutter-start: 0;
   }
 }
 
