@@ -435,7 +435,7 @@ test.describe('Reporting Unit Block Details', () => {
     await expect(roadNameInputs).toHaveCount(0);
     await expect(areaPanel.getByText('0 of 0 items')).toBeVisible();
 
-    await areaPanel.getByRole('button', { name: 'Add road section' }).click();
+    await areaPanel.getByRole('button', { name: 'Add' }).click();
     await expect(roadNameInputs).toHaveCount(1);
     await expect(areaPanel.getByText('1–1 of 1 items')).toBeVisible();
 
@@ -445,11 +445,9 @@ test.describe('Reporting Unit Block Details', () => {
     await expect(areaPanel.getByText('0 of 0 items')).toBeVisible();
     await expect(areaPanel.getByText('No road sections yet.')).toBeVisible();
 
-    // The total stays the server total (road rows do not change block rows) and
-    // is always qualified as advisory.
-    await expect(areaPanel.getByText('Advisory')).toBeVisible();
-    await expect(areaPanel.getByTestId('card-item-content-area-calculator-total')).toHaveText(
-      '1.23',
+    // The total stays the server total (road rows do not change block rows).
+    await expect(areaPanel.getByTestId('area-calculator-total')).toHaveText(
+      'Total net waste area: 1.23 ha',
     );
   });
 

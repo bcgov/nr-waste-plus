@@ -1,11 +1,21 @@
+@use '@carbon/react/scss/breakpoint' as *;
 @use '@carbon/react/scss/spacing' as *;
-@use '@carbon/react/scss/theme' as *;
-@use '@carbon/react/scss/type';
+@use '@carbon/type';
+@use '@carbon/styles/scss/border-radius' as *;
 
 .road-area-details-card {
+  // Keep Carbon's DataTable header and pagination on the same white surface as
+  // the surrounding card and the first-tab cards.
+  --cds-layer: var(--cds-background);
+  --cds-layer-accent: var(--cds-background);
+
   display: flex;
   flex-direction: column;
-  gap: $spacing-05;
+  gap: $spacing-06;
+  padding: $spacing-07;
+  border: 1px solid var(--cds-border-subtle-01);
+  border-radius: $border-radius-08;
+  background-color: var(--cds-background);
 
   &__header {
     display: flex;
@@ -14,20 +24,38 @@
   }
 
   &__title {
-    @include type.type-style('heading-04');
+    @include type.type-style('heading-01');
     margin: 0;
+    color: var(--cds-text-primary);
+    font-weight: 700;
   }
 
   &__helper {
-    @include type.type-style('body-01');
-    color: $text-secondary;
+    @include type.type-style('label-01');
     margin: 0;
+    color: var(--cds-text-secondary);
   }
 
   &__widths {
     display: grid;
-    gap: $spacing-05;
-    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    gap: $spacing-05 $spacing-06;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+  }
+}
+
+@include breakpoint-down(lg) {
+  .road-area-details-card {
+    &__widths {
+      grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+  }
+}
+
+@include breakpoint-down(md) {
+  .road-area-details-card {
+    &__widths {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 }
 
@@ -40,6 +68,41 @@
 
   &__container {
     overflow-x: auto;
+  }
+
+  // Table title/description and column headers follow the first-tab structured
+  // list rhythm: card heading type, secondary helper type and subtle rules.
+  .cds--data-table-header {
+    padding: $spacing-05 0;
+    border-bottom: 1px solid var(--cds-border-subtle-01);
+  }
+
+  .cds--data-table-header__title {
+    @include type.type-style('heading-01');
+    color: var(--cds-text-primary);
+    font-weight: 700;
+  }
+
+  .cds--data-table-header__description {
+    @include type.type-style('label-01');
+    color: var(--cds-text-secondary);
+    max-inline-size: none;
+  }
+
+  .cds--data-table thead th {
+    @include type.type-style('heading-compact-01');
+    background-color: var(--cds-background);
+    border-bottom: 1px solid var(--cds-border-subtle-01);
+    color: var(--cds-text-primary);
+  }
+
+  .cds--data-table tbody tr td,
+  .cds--data-table tbody tr th {
+    border-bottom: 1px solid var(--cds-border-subtle-01);
+  }
+
+  &__pagination {
+    background-color: var(--cds-background);
   }
 
   &__cell--wide {
@@ -59,7 +122,7 @@
 
   &__empty {
     @include type.type-style('body-compact-01');
-    color: $text-secondary;
+    color: var(--cds-text-secondary);
     margin: 0;
   }
 }

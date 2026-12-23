@@ -48,7 +48,7 @@ describe('RoadAreaDetailsCard', () => {
   it('shouldRenderTheCapturedHeader_andHelperCopy', () => {
     render(<Harness />);
 
-    expect(screen.getByRole('heading', { level: 3, name: 'Road area details' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Road area details' })).toBeTruthy();
     expect(
       screen.getByText(
         'Use the Road Lengths and Areas table to enter average road surface widths and section lengths',

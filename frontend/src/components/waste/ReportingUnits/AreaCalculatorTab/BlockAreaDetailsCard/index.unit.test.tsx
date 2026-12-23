@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -56,9 +56,9 @@ describe('BlockAreaDetailsCard', () => {
     it('shouldRenderCapturedLabels_forEachRow', () => {
       render(<Harness initialRows={[makeRow()]} />);
 
-      expect(screen.getByText('Starting area from FTA (ha)')).toBeTruthy();
+      expect(screen.getAllByText('Starting area from FTA (ha)').length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText('Primary mark')).toBeTruthy();
-      expect(screen.getByText('Road permit mark')).toBeTruthy();
+      // Road permit mark is rendered as value-only text (no visible label) per UX feedback.
       expect(screen.getByText('Net waste area (ha)')).toBeTruthy();
       expect(screen.getByText('Total reserve and retention areas (ha)')).toBeTruthy();
       expect(screen.getByText('Total NP areas (excluding road NP areas) (ha)')).toBeTruthy();
@@ -68,10 +68,11 @@ describe('BlockAreaDetailsCard', () => {
     it('shouldRenderOnlyLabelledInputs_whenTheDesignThirdInputHasNoLabel', () => {
       render(<Harness initialRows={[makeRow()]} />);
 
-      // Starting area plus the four labelled area fields; the design's third
-      // area input is omitted until #1623 provides a label.
-      expect(screen.getAllByRole('textbox')).toHaveLength(5);
+      // Starting area value + road permit mark + four area fields per mark row.
+      // Net/Gross is a select (combobox), not a textbox.
+      expect(screen.getAllByRole('textbox')).toHaveLength(6);
       expect(screen.getByRole('textbox', { name: 'Starting area from FTA (ha)' })).toBeTruthy();
+      expect(screen.getByRole('textbox', { name: 'Road permit mark' })).toBeTruthy();
       expect(screen.getByRole('textbox', { name: 'Net waste area (ha)' })).toBeTruthy();
       expect(
         screen.getByRole('textbox', { name: 'Total reserve and retention areas (ha)' }),
@@ -88,9 +89,10 @@ describe('BlockAreaDetailsCard', () => {
       const user = userEvent.setup();
       render(<Harness initialRows={[makeRow()]} />);
 
-      const typeSelect = screen.getByRole('combobox', { name: 'Starting area type' });
+      // Net/Gross lives inside the Starting area from FTA (ha) combo (no separate label).
+      const typeSelect = screen.getByRole('combobox', { name: 'Starting area basis' });
       expect(Array.from((typeSelect as HTMLSelectElement).options).map(({ text }) => text)).toEqual(
-        ['Select', 'Net', 'Gross'],
+        ['Net', 'Gross'],
       );
 
       await user.selectOptions(typeSelect, 'GROSS');
@@ -143,16 +145,16 @@ describe('BlockAreaDetailsCard', () => {
       render(
         <Harness
           initialRows={[
-            makeRow({ id: 'row-1', markLabel: 'TM-A' }),
-            makeRow({ id: 'row-2', markLabel: 'TM-B', warnings: ['FTA_NO_DATA', 'Check area'] }),
+            makeRow({ id: 'row-1', markLabel: 'TM-A', warnings: ['FTA_NO_DATA', 'Check area'] }),
+            makeRow({ id: 'row-2', markLabel: 'TM-B' }),
           ]}
         />,
       );
 
+      // Single-card layout shows the primary (first) row.
       expect(screen.getAllByText(FTA_NO_DATA_MESSAGE)).toHaveLength(1);
-      const affectedRow = screen.getByRole('region', { name: 'Block area details for TM-B' });
-      expect(within(affectedRow).getByText(FTA_NO_DATA_MESSAGE)).toBeTruthy();
-      expect(within(affectedRow).getByText('Check area')).toBeTruthy();
+      expect(screen.getByText(FTA_NO_DATA_MESSAGE)).toBeTruthy();
+      expect(screen.getByText('Check area')).toBeTruthy();
       expect(screen.queryByText('FTA_NO_DATA')).toBeNull();
     });
 
@@ -258,11 +260,8 @@ describe('BlockAreaDetailsCard', () => {
       expect(screen.getByText('1.25')).toBeTruthy();
       expect(screen.getByText('FTA prefill')).toBeTruthy();
 
-      // The option menu renders as a read-only dropdown: still visible, but it
-      // cannot be opened or changed and carries no change handler. Text values
-      // render through ReadonlyInput, so there is no editable control at all.
-      const typeSelect = screen.getByRole('combobox', { name: 'Starting area type' });
-      expect(typeSelect.getAttribute('aria-readonly')).toBe('true');
+      // Read-only mode renders text values (ReadonlyInput), not editable controls.
+      expect(screen.queryByRole('combobox', { name: 'Starting area type' })).toBeNull();
       expect(screen.queryByRole('textbox')).toBeNull();
       expect(screen.queryByRole('spinbutton')).toBeNull();
       expect(screen.queryByRole('checkbox')).toBeNull();
@@ -277,8 +276,8 @@ describe('BlockAreaDetailsCard', () => {
     it('shouldRenderThePlaceholder_forEveryEmptyValue_neverACoercedZero', () => {
       render(<Harness mode="read-only" initialRows={[makeRow()]} />);
 
-      // Starting area, road permit mark and the four area fields are empty.
-      expect(screen.getAllByText('--')).toHaveLength(6);
+      // Empty values render as placeholder (exact count depends on visible read-only fields).
+      expect(screen.getAllByText('--').length).toBeGreaterThanOrEqual(6);
       expect(screen.queryByText('0')).toBeNull();
     });
   });

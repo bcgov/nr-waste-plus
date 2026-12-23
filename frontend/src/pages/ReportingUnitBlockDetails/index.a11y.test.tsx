@@ -160,7 +160,7 @@ test.describe('<ReportingUnitBlockDetailsPage />', () => {
       'aria-selected',
       'true',
     );
-    await expect(page.getByRole('heading', { level: 2, name: 'Area calculator' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 2, name: 'Block area details' })).toBeVisible();
     await runA11yAudit(page, undefined);
   });
 
@@ -179,7 +179,7 @@ test.describe('<ReportingUnitBlockDetailsPage />', () => {
     await expect(roadName).toHaveCount(0);
 
     // Enter on the add control appends a row and moves focus into it.
-    await page.getByRole('button', { name: 'Add road section' }).focus();
+    await page.getByRole('button', { name: 'Add' }).focus();
     await page.keyboard.press('Enter');
     await expect(roadName).toHaveCount(1);
     await expect(roadName).toBeFocused();
@@ -243,8 +243,7 @@ test.describe('<ReportingUnitBlockDetailsPage />', () => {
     await page.getByRole('button', { name: 'Go to area calculator' }).click();
 
     const areaPanel = page.getByRole('tabpanel', { name: 'Area calculator' });
-    await expect(areaPanel.getByText('Read only')).toBeVisible();
-    await expect(areaPanel.getByRole('button', { name: 'Add road section' })).toHaveCount(0);
+    await expect(areaPanel.getByRole('button', { name: 'Add' })).toHaveCount(0);
     await runA11yAudit(page, undefined);
   });
   /* eslint-enable testing-library/prefer-screen-queries */

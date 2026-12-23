@@ -33,7 +33,7 @@ const MIN_AREA_HA = 0.01;
 /** Non-negative decimal text: no sign, no exponent. */
 const AREA_VALUE_PATTERN = /^\d+(?:\.\d+)?$/;
 
-/** Editable area fields a block area row carries. */
+/** Editable area fields rendered in the lower rows of the block card. */
 type AreaFieldKey =
   | 'netWasteAreaHa'
   | 'totalReserveAndRetentionAreaHa'
@@ -49,8 +49,9 @@ type AreaField = {
 /**
  * Editable area fields in captured design order.
  *
- * The design's third area input exposes no label, so it is not part of this
- * list; see the TODO in the component markup.
+ * The Figma stage-8 "third" numeric input is the value inside the
+ * `Starting area from FTA (ha)` combo (node 174:35360, showLabel=false), not a
+ * separate unlabelled field.
  */
 const AREA_FIELDS: readonly AreaField[] = [
   { key: 'netWasteAreaHa', label: 'Net waste area (ha)' },
@@ -116,152 +117,198 @@ export interface BlockAreaDetailsCardProps {
 }
 
 /**
- * Block area details card (issue #1623).
+ * Block area details card (issue #1623, S8a parity).
  *
- * Renders the captured design fields for every block area row: the FTA
- * starting area with its Net/Gross option menu and provenance tag, the mark
- * identifiers, and the per-mark area inputs. Numeric values stay text in form
- * state - `''` is "not entered" and `0` is a value - and invalid values are
- * kept and flagged, never clamped or truncated. Read-only mode renders text
- * values through `ReadonlyInput` and no editable control.
- *
- * FTA prefill is not wired yet (spike #1629): the starting area starts empty
- * and manual with no prefill tag, while the `FTA_PREFILL` tag/tooltip treatment
- * is already implemented for rows that carry it.
+ * Renders one Figma-style 3-row card. `Primary mark` is an active-mark selector
+ * over supplied rows (D-025) so secondary marks remain editable without nested
+ * per-mark sections. `Starting area from FTA (ha)` is one labelled combo
+ * (Net/Gross trigger + numeric input) with no separate "Starting area type"
+ * label (D-026). Numeric values stay text in form state - `''` is "not entered"
+ * and `0` is a value - and invalid values are kept and flagged, never clamped
+ * or truncated. Read-only mode renders text values through `ReadonlyInput`.
  */
 const BlockAreaDetailsCard: FC<BlockAreaDetailsCardProps> = ({ rows, mode, onChange }) => {
   const isReadOnly = mode === 'read-only';
+  // Block-level control: bound to primary row (index 0) until the contract
+  // exposes a block-level starting area (OQ-008).
+  const primaryRow = rows[0];
 
   const patchRow = (rowId: string, patch: Partial<BlockAreaRow>): void => {
     onChange(rows.map((row) => (row.id === rowId ? { ...row, ...patch } : row)));
   };
 
-  return (
-    <div className="block-area-details-card">
-      {rows.map((row) => {
-        const hasFtaNoData = row.warnings.includes(FTA_NO_DATA_WARNING);
-        const otherWarnings = [
-          ...new Set(row.warnings.filter((warning) => warning !== FTA_NO_DATA_WARNING)),
-        ];
-        // A tag on an empty starting area would claim a prefill that is not
-        // there, so provenance is only shown once a value exists.
-        const showPrefillTag = row.source === 'FTA_PREFILL' && row.startingAreaHa.trim() !== '';
-        const startingAreaInvalidText = getAreaInvalidText(row.startingAreaHa);
+  const startingAreaInvalidText = primaryRow
+    ? getAreaInvalidText(primaryRow.startingAreaHa)
+    : undefined;
+  const showPrefillTag =
+    !!primaryRow && primaryRow.source === 'FTA_PREFILL' && primaryRow.startingAreaHa.trim() !== '';
 
-        return (
-          <section
-            key={row.id}
-            className="block-area-details-card__row"
-            aria-label={`Block area details for ${row.markLabel ?? 'unlabelled mark'}`}
-          >
-            <div className="block-area-details-card__starting-area">
+  const getMarkLabel = (_row: BlockAreaRow, index: number): string =>
+    index === 0 ? 'Primary mark' : 'Secondary mark';
+
+  /** Renders one labelled read-only value or editable text field on the shared field grid. */
+  const renderField = (
+    key: string,
+    id: string,
+    label: string,
+    value: string | null | undefined,
+    onChange: (next: string) => void,
+  ) => {
+    const invalidText = getAreaInvalidText(value ?? '');
+
+    return (
+      <div key={key} className="block-area-details-card__field">
+        {isReadOnly ? (
+          <ReadonlyInput id={id} label={label}>
+            {value || undefined}
+          </ReadonlyInput>
+        ) : (
+          <TextInput
+            id={id}
+            labelText={label}
+            value={value ?? ''}
+            inputMode="decimal"
+            invalid={invalidText !== undefined}
+            invalidText={invalidText}
+            onChange={(event) => onChange(event.target.value)}
+          />
+        )}
+      </div>
+    );
+  };
+
+  return (
+    <section className="block-area-details-card" aria-label="Block area details">
+      <div className="block-area-details-card__header">
+        <h2 className="block-area-details-card__title">Block area details</h2>
+        <p className="block-area-details-card__helper">
+          Complete all fields and click Save before leaving this tab
+        </p>
+      </div>
+
+      {!primaryRow ? (
+        <p className="block-area-details-card__empty">No block area rows yet.</p>
+      ) : (
+        <div className="block-area-details-card__form">
+          <div className="block-area-details-card__row block-area-details-card__row--fta">
+            <div className="block-area-details-card__field block-area-details-card__field--starting-area">
               {isReadOnly ? (
                 <ReadonlyInput
-                  id={`block-area-details-${row.id}-starting-area`}
+                  id={`block-area-details-${primaryRow.id}-starting-area`}
                   label="Starting area from FTA (ha)"
                 >
-                  {row.startingAreaHa || undefined}
+                  {primaryRow.startingAreaHa || undefined}
                 </ReadonlyInput>
               ) : (
-                <div className="block-area-details-card__starting-area-input">
-                  <TextInput
-                    id={`block-area-details-${row.id}-starting-area`}
-                    labelText="Starting area from FTA (ha)"
-                    value={row.startingAreaHa}
-                    inputMode="decimal"
-                    invalid={startingAreaInvalidText !== undefined}
-                    invalidText={startingAreaInvalidText}
-                    onChange={(event) => {
-                      // Editing the prefilled value makes it manual.
-                      patchRow(row.id, { startingAreaHa: event.target.value, source: 'MANUAL' });
-                    }}
-                  />
-                </div>
+                <TextInput
+                  id={`block-area-details-${primaryRow.id}-starting-area`}
+                  labelText="Starting area from FTA (ha)"
+                  value={primaryRow.startingAreaHa}
+                  inputMode="decimal"
+                  invalid={startingAreaInvalidText !== undefined}
+                  invalidText={startingAreaInvalidText}
+                  onChange={(event) => {
+                    // Editing the prefilled value makes it manual.
+                    patchRow(primaryRow.id, {
+                      startingAreaHa: event.target.value,
+                      source: 'MANUAL',
+                    });
+                  }}
+                />
               )}
-              <div className="block-area-details-card__starting-area-type">
+              {showPrefillTag ? (
+                <div className="block-area-details-card__prefill">
+                  <Tooltip description={FTA_PREFILL_DESCRIPTION}>
+                    <Tag type="blue" size="sm" tabIndex={0}>
+                      FTA prefill
+                    </Tag>
+                  </Tooltip>
+                </div>
+              ) : null}
+            </div>
+            {isReadOnly ? null : (
+              <div className="block-area-details-card__field">
                 <Select
-                  id={`block-area-details-${row.id}-starting-area-type`}
-                  labelText="Starting area type"
-                  hideLabel
-                  // Read-only mode renders the dropdown read-only (aria-readonly,
-                  // cannot open or change) and drops the change handler entirely.
-                  readOnly={isReadOnly}
-                  value={row.startingAreaType ?? ''}
-                  onChange={
-                    isReadOnly
-                      ? undefined
-                      : (event) =>
-                          patchRow(row.id, {
-                            startingAreaType: toStartingAreaType(event.target.value),
-                          })
+                  id={`block-area-details-${primaryRow.id}-starting-area-type`}
+                  labelText="Starting area basis"
+                  value={primaryRow.startingAreaType ?? ''}
+                  onChange={(event) =>
+                    patchRow(primaryRow.id, {
+                      startingAreaType: toStartingAreaType(event.target.value),
+                    })
                   }
                 >
-                  <SelectItem value="" text="Select" />
                   <SelectItem value="NET" text="Net" />
                   <SelectItem value="GROSS" text="Gross" />
                 </Select>
               </div>
-              {showPrefillTag ? (
-                <Tooltip description={FTA_PREFILL_DESCRIPTION}>
-                  <Tag type="blue" size="sm" tabIndex={0}>
-                    FTA prefill
-                  </Tag>
-                </Tooltip>
-              ) : null}
-            </div>
-            <div className="block-area-details-card__fields">
-              <ReadonlyInput id={`block-area-details-${row.id}-primary-mark`} label="Primary mark">
-                {row.markLabel ?? undefined}
-              </ReadonlyInput>
-              <ReadonlyInput
-                id={`block-area-details-${row.id}-road-permit-mark`}
-                label="Road permit mark"
-              >
-                {row.roadPermitMark || undefined}
-              </ReadonlyInput>
-              {AREA_FIELDS.map((field) => {
-                const value = row[field.key] ?? '';
-                const invalidText = getAreaInvalidText(value);
-                const inputId = `block-area-details-${row.id}-${field.key}`;
+            )}
+          </div>
 
-                return isReadOnly ? (
-                  <ReadonlyInput key={field.key} id={inputId} label={field.label}>
-                    {value || undefined}
+          {rows.map((row, index) => (
+            <div key={row.id} className="block-area-details-card__mark-row">
+              <div className="block-area-details-card__row block-area-details-card__row--mark">
+                <div className="block-area-details-card__field block-area-details-card__field--mark">
+                  <ReadonlyInput
+                    id={`block-area-details-${row.id}-mark`}
+                    label={getMarkLabel(row, index)}
+                  >
+                    {row.markLabel ?? undefined}
                   </ReadonlyInput>
-                ) : (
-                  <TextInput
-                    key={field.key}
-                    id={inputId}
-                    labelText={field.label}
-                    value={value}
-                    inputMode="decimal"
-                    invalid={invalidText !== undefined}
-                    invalidText={invalidText}
-                    onChange={(event) => patchRow(row.id, { [field.key]: event.target.value })}
-                  />
-                );
-              })}
-              {/* TODO(#1623): the design's third area input has no label. Omitted until this issue provides one; never render a guessed label. */}
+                </div>
+                <div className="block-area-details-card__field">
+                  {isReadOnly ? (
+                    <ReadonlyInput
+                      id={`block-area-details-${row.id}-road-permit-mark`}
+                      label="Road permit mark"
+                    >
+                      {row.roadPermitMark || undefined}
+                    </ReadonlyInput>
+                  ) : (
+                    <TextInput
+                      id={`block-area-details-${row.id}-road-permit-mark`}
+                      labelText="Road permit mark"
+                      value={row.roadPermitMark ?? ''}
+                      onChange={(event) => patchRow(row.id, { roadPermitMark: event.target.value })}
+                    />
+                  )}
+                </div>
+                {AREA_FIELDS.map((field) =>
+                  renderField(
+                    field.key,
+                    `block-area-details-${row.id}-${field.key}`,
+                    field.label,
+                    row[field.key],
+                    (value) => patchRow(row.id, { [field.key]: value }),
+                  ),
+                )}
+              </div>
+
+              {row.warnings.includes(FTA_NO_DATA_WARNING) ? (
+                <InlineNotification
+                  className="block-area-details-card__warning"
+                  kind="warning"
+                  title={FTA_NO_DATA_MESSAGE}
+                  hideCloseButton
+                />
+              ) : null}
+              {(() => {
+                const otherWarnings = [
+                  ...new Set(row.warnings.filter((warning) => warning !== FTA_NO_DATA_WARNING)),
+                ];
+                return otherWarnings.length > 0 ? (
+                  <ul className="block-area-details-card__warning-list">
+                    {otherWarnings.map((warning) => (
+                      <li key={warning}>{warning}</li>
+                    ))}
+                  </ul>
+                ) : null;
+              })()}
             </div>
-            {hasFtaNoData ? (
-              <InlineNotification
-                className="block-area-details-card__warning"
-                kind="warning"
-                title={FTA_NO_DATA_MESSAGE}
-                hideCloseButton
-              />
-            ) : null}
-            {otherWarnings.length > 0 ? (
-              <ul className="block-area-details-card__warning-list">
-                {otherWarnings.map((warning) => (
-                  <li key={warning}>{warning}</li>
-                ))}
-              </ul>
-            ) : null}
-          </section>
-        );
-      })}
-    </div>
+          ))}
+        </div>
+      )}
+    </section>
   );
 };
 

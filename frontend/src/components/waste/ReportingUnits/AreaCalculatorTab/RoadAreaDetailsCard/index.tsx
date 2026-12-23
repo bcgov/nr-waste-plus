@@ -68,9 +68,9 @@ const RoadAreaDetailsCard: FC<RoadAreaDetailsCardProps> = ({
   const isReadOnly = mode === 'read-only';
 
   return (
-    <div className="road-area-details-card">
+    <section className="road-area-details-card" aria-label="Road area details">
       <div className="road-area-details-card__header">
-        <h3 className="road-area-details-card__title">Road area details</h3>
+        <h2 className="road-area-details-card__title">Road area details</h2>
         <p className="road-area-details-card__helper">
           Use the Road Lengths and Areas table to enter average road surface widths and section
           lengths
@@ -102,7 +102,7 @@ const RoadAreaDetailsCard: FC<RoadAreaDetailsCardProps> = ({
         cuttingAuthorityOptions={cuttingAuthorityOptions}
         onChange={onSectionsChange}
       />
-    </div>
+    </section>
   );
 };
 

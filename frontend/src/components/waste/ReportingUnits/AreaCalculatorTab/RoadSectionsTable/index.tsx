@@ -63,11 +63,11 @@ const PAGE_SIZES: readonly number[] = [10, 20, 30];
 const TABLE_TITLE = 'Road lengths and areas';
 
 /**
- * Table helper copy from the issue. Captures differ on `add` vs `+`; the
- * labelled add button below the table is the control this text refers to.
+ * Table helper copy (Figma 150:43869, D-028). `‘+’` is descriptive; the actual
+ * control is the labelled Add button below.
  */
 const TABLE_DESCRIPTION =
-  'Enter details for each section of the roads associated with this Waste assessment area and click add';
+  'Enter details for each section of the roads associated with this Waste assessment area and click ‘+’ to add.';
 
 /** Placeholder text shown by a select cell until an option is chosen. */
 const CHOOSE_AN_OPTION = 'Choose an option';
@@ -539,7 +539,7 @@ const RoadSectionsTable: FC<RoadSectionsTableProps> = ({
         title={TABLE_TITLE}
         description={TABLE_DESCRIPTION}
       >
-        <Table className="road-sections-table__table" size="sm">
+        <Table className="road-sections-table__table" size="lg">
           <caption className="cds--visually-hidden">{TABLE_TITLE}</caption>
           <TableHead>
             <TableRow>
@@ -598,7 +598,7 @@ const RoadSectionsTable: FC<RoadSectionsTableProps> = ({
       </TableContainer>
       {isReadOnly ? null : (
         <Button kind="ghost" renderIcon={Add} onClick={handleAdd}>
-          Add road section
+          Add
         </Button>
       )}
       <Pagination
@@ -607,6 +607,7 @@ const RoadSectionsTable: FC<RoadSectionsTableProps> = ({
         page={page}
         pageSize={pageSize}
         pageSizes={[...PAGE_SIZES]}
+        pageSizeInputDisabled
         totalItems={rows.length}
         itemRangeText={(min, max, total) =>
           total === 0 ? '0 of 0 items' : `${min}–${max} of ${total} items`

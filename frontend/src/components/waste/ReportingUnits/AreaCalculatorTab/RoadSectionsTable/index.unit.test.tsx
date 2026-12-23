@@ -151,7 +151,7 @@ describe('RoadSectionsTable', () => {
 
       expect(getTextValues('Road name for section of road assessed')).toHaveLength(10);
 
-      await user.click(screen.getByRole('button', { name: 'Add road section' }));
+      await user.click(screen.getByRole('button', { name: 'Add' }));
 
       expect(screen.getByText('11–11 of 11 items')).toBeTruthy();
       const nameInputs = screen.getAllByRole('textbox', {
@@ -243,7 +243,7 @@ describe('RoadSectionsTable', () => {
       render(<Harness initialRows={[]} />);
 
       // Activate the add control with the keyboard, never a click.
-      screen.getByRole('button', { name: 'Add road section' }).focus();
+      screen.getByRole('button', { name: 'Add' }).focus();
       await user.keyboard('{Enter}');
 
       const nameInput = screen.getByRole('textbox', {
@@ -472,7 +472,7 @@ describe('RoadSectionsTable', () => {
       expect(within(table).queryByRole('textbox')).toBeNull();
       expect(within(table).queryByRole('combobox')).toBeNull();
       expect(within(table).queryByRole('button')).toBeNull();
-      expect(screen.queryByRole('button', { name: 'Add road section' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
     });
 
     it('shouldRenderAnEmptyReadOnlyTable_withoutTheAddControl', () => {
@@ -480,7 +480,7 @@ describe('RoadSectionsTable', () => {
 
       expect(screen.getByText('No road sections yet.')).toBeTruthy();
       expect(screen.getByText('0 of 0 items')).toBeTruthy();
-      expect(screen.queryByRole('button', { name: 'Add road section' })).toBeNull();
+      expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
     });
 
     it('shouldFallBackToTheStoredValue_whenTheCuttingAuthorityOptionIsUnknown', () => {

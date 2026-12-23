@@ -1,39 +1,70 @@
+@use '@carbon/react/scss/breakpoint' as *;
 @use '@carbon/react/scss/spacing' as *;
-@use '@carbon/react/scss/theme' as *;
-@use '@carbon/react/scss/type';
+@use '@carbon/type';
+@use '@carbon/styles/scss/border-radius' as *;
 
 .block-area-details-card {
   display: flex;
   flex-direction: column;
   gap: $spacing-06;
+  padding: $spacing-07;
+  border: 1px solid var(--cds-border-subtle-01);
+  border-radius: $border-radius-08;
+  background-color: var(--cds-background);
 
-  &__row {
-    border: 1px solid $border-subtle-01;
+  &__header {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-02;
+  }
+
+  &__title {
+    @include type.type-style('heading-01');
+    margin: 0;
+    color: var(--cds-text-primary);
+    font-weight: 700;
+  }
+
+  &__helper {
+    @include type.type-style('label-01');
+    margin: 0;
+    color: var(--cds-text-secondary);
+  }
+
+  &__form {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-06;
+  }
+
+  &__mark-row {
     display: flex;
     flex-direction: column;
     gap: $spacing-05;
-    padding: $spacing-05;
   }
 
-  &__starting-area {
-    align-items: flex-end;
-    display: flex;
-    flex-wrap: wrap;
-    gap: $spacing-03;
-  }
-
-  &__starting-area-input {
-    flex: 1 1 16rem;
-  }
-
-  &__starting-area-type {
-    flex: 0 0 8rem;
-  }
-
-  &__fields {
+  // One 6-column grid for the starting-area row and every mark row so all
+  // labels and values share the same vertical gridlines (first-tab card rhythm).
+  // The first track matches the captured 15.3125rem FTA combo width.
+  &__row {
     display: grid;
-    gap: $spacing-05;
-    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+    grid-template-columns: 15.3125rem repeat(5, minmax(0, 1fr));
+    gap: $spacing-05 $spacing-06;
+    align-items: start;
+  }
+
+  &__field {
+    min-width: 0;
+  }
+
+  &__prefill {
+    margin-top: $spacing-03;
+  }
+
+  &__empty {
+    @include type.type-style('body-01');
+    color: var(--cds-text-secondary);
+    margin: 0;
   }
 
   &__warning {
@@ -42,12 +73,28 @@
 
   &__warning-list {
     @include type.type-style('label-01');
-    color: $text-error;
+    color: var(--cds-text-error);
     display: flex;
     flex-direction: column;
     gap: $spacing-02;
     list-style: none;
     margin: 0;
     padding: 0;
+  }
+}
+
+@include breakpoint-down(lg) {
+  .block-area-details-card {
+    &__row {
+      grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+  }
+}
+
+@include breakpoint-down(md) {
+  .block-area-details-card {
+    &__row {
+      grid-template-columns: minmax(0, 1fr);
+    }
   }
 }

@@ -145,9 +145,10 @@ describe('AreaCalculatorTab', () => {
   it('renders an empty model without crashing', () => {
     render(<AreaCalculatorTab model={emptyModel} />);
 
-    expect(screen.getByRole('heading', { level: 2, name: 'Area calculator' })).toBeTruthy();
+    // Row 8: no duplicate tab h2/mode tag; card titles render inside cards.
+    expect(screen.queryByRole('heading', { level: 2, name: 'Area calculator' })).toBeNull();
     expect(screen.getByText('No block area rows yet.')).toBeTruthy();
-    expect(screen.getByText('Road area details')).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Road area details' })).toBeTruthy();
     expect(screen.getByRole('table', { name: 'Road lengths and areas' })).toBeTruthy();
     expect(screen.getByText('No road sections yet.')).toBeTruthy();
     expect(screen.getByText('0 of 0 items')).toBeTruthy();
@@ -163,20 +164,12 @@ describe('AreaCalculatorTab', () => {
     ).toBeTruthy();
   });
 
-  it('shows the editable tag in form mode', () => {
-    render(<AreaCalculatorTab model={emptyModel} />);
-
-    expect(screen.getByText('Editable')).toBeTruthy();
-    expect(screen.queryByText('Read only')).toBeNull();
-  });
-
-  it('shows the read-only tag in read-only mode without road editing controls', () => {
+  it('shows read-only values without editable controls in read-only mode', () => {
     render(<AreaCalculatorTab model={{ ...emptyModel, mode: 'read-only' }} />);
 
-    expect(screen.getByText('Read only')).toBeTruthy();
     expect(screen.queryByText('Editable')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Add road section' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
   });
 
   it('renders supplied rows through the block area details card, road table and widths', () => {
@@ -220,7 +213,7 @@ describe('AreaCalculatorTab', () => {
     expect(screen.getByText('75/1AD')).toBeTruthy();
     expect(screen.getByText('9.5')).toBeTruthy();
     expect(screen.getByText('Check area')).toBeTruthy();
-    expect(screen.getByText('Starting area from FTA (ha)')).toBeTruthy();
+    expect(screen.getAllByText('Starting area from FTA (ha)').length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText('Main road')).toBeTruthy();
     // End station and the derived total section length both read 120 (0 -> 120).
     expect(screen.getAllByText('120')).toHaveLength(2);
@@ -266,7 +259,7 @@ describe('AreaCalculatorTab', () => {
     const user = userEvent.setup();
     render(<AreaCalculatorTab model={emptyModel} />);
 
-    await user.click(screen.getByRole('button', { name: 'Add road section' }));
+    await user.click(screen.getByRole('button', { name: 'Add' }));
     const roadName = screen.getByRole('textbox', {
       name: 'Road name for section of road assessed',
     });
@@ -466,25 +459,27 @@ describe('AreaCalculatorTab', () => {
   });
 
   describe('total', () => {
-    it('shows the server total on load, rounded to three decimals, always qualified as advisory', () => {
+    it('shows the server total on load, rounded to three decimals, as inline sentence', () => {
       render(<AreaCalculatorTab model={{ ...emptyModel, totalNetWasteAreaHa: 1.234567 }} />);
 
-      expect(screen.getByTestId('card-item-content-area-calculator-total').textContent).toBe(
-        '1.235',
+      expect(screen.getByTestId('area-calculator-total').textContent).toBe(
+        'Total net waste area: 1.235 ha',
       );
-      expect(screen.getByText('Advisory')).toBeTruthy();
-      expect(screen.getByText('Value is calculated and may change after save.')).toBeTruthy();
     });
 
     it('renders a dash when there is no total and zero as a real total', () => {
       const { unmount } = render(<AreaCalculatorTab model={emptyModel} />);
 
-      expect(screen.getByTestId('card-item-content-area-calculator-total').textContent).toBe('-');
+      expect(screen.getByTestId('area-calculator-total').textContent).toBe(
+        'Total net waste area: - ha',
+      );
       unmount();
 
       render(<AreaCalculatorTab model={{ ...emptyModel, totalNetWasteAreaHa: 0 }} />);
 
-      expect(screen.getByTestId('card-item-content-area-calculator-total').textContent).toBe('0');
+      expect(screen.getByTestId('area-calculator-total').textContent).toBe(
+        'Total net waste area: 0 ha',
+      );
     });
 
     it('recomputes from the row net waste values after an edit and falls back to a dash for an invalid row', async () => {
@@ -494,28 +489,35 @@ describe('AreaCalculatorTab', () => {
           model={{
             ...emptyModel,
             blockRows: [
-              makeBlockRow({ id: 'row-1', netWasteAreaHa: '1.23' }),
-              makeBlockRow({ id: 'row-2', netWasteAreaHa: '2' }),
+              makeBlockRow({ id: 'row-1', markLabel: 'TM-1', netWasteAreaHa: '1.23' }),
+              makeBlockRow({ id: 'row-2', markLabel: 'TM-2', netWasteAreaHa: '2' }),
             ],
             totalNetWasteAreaHa: 99,
           }}
         />,
       );
 
-      expect(screen.getByTestId('card-item-content-area-calculator-total').textContent).toBe('99');
+      expect(screen.getByTestId('area-calculator-total').textContent).toBe(
+        'Total net waste area: 99 ha',
+      );
 
+      // Both mark rows are rendered; editing the primary row recomputes total across all rows.
       const netWasteInputs = screen.getAllByRole('textbox', { name: 'Net waste area (ha)' });
-      await user.clear(netWasteInputs[1]);
-      await user.type(netWasteInputs[1], '0.5');
+      expect(netWasteInputs).toHaveLength(2);
+      const netWasteInput = netWasteInputs[0];
+      await user.clear(netWasteInput);
+      await user.type(netWasteInput, '0.5');
 
-      expect(screen.getByTestId('card-item-content-area-calculator-total').textContent).toBe(
-        '1.73',
+      expect(screen.getByTestId('area-calculator-total').textContent).toBe(
+        'Total net waste area: 2.5 ha',
       );
 
       // An empty row value is never coerced to 0: the total becomes unavailable.
-      await user.clear(netWasteInputs[1]);
+      await user.clear(netWasteInputs[0]);
 
-      expect(screen.getByTestId('card-item-content-area-calculator-total').textContent).toBe('-');
+      expect(screen.getByTestId('area-calculator-total').textContent).toBe(
+        'Total net waste area: - ha',
+      );
     });
   });
 
@@ -545,11 +547,12 @@ describe('AreaCalculatorTab', () => {
       />,
     );
 
-    expect(screen.getByText('Read only')).toBeTruthy();
     expect(screen.getByText('Main road')).toBeTruthy();
     expect(screen.queryByRole('textbox')).toBeNull();
-    expect(screen.queryByRole('button', { name: 'Add road section' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
     expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
-    expect(screen.getByTestId('card-item-content-area-calculator-total').textContent).toBe('9.5');
+    expect(screen.getByTestId('area-calculator-total').textContent).toBe(
+      'Total net waste area: 9.5 ha',
+    );
   });
 });
