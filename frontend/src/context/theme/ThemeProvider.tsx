@@ -49,6 +49,12 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
 
   const contextValue = useMemo(() => {
     const setUserTheme = (nextTheme: CarbonTheme) => {
+      // Same gate as toggleTheme. Adopting an override while a record is not loaded
+      // would leave it invisible on screen but latched in userOverrideRef, so the
+      // incoming account's persisted theme gets discarded once its load resolves.
+      if (!isLoaded) {
+        return;
+      }
       userOverrideRef.current = true;
       setTheme(nextTheme);
     };

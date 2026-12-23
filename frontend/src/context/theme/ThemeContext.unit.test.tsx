@@ -79,6 +79,26 @@ const SwitchableAuth = ({ children }: { children: ReactNode }) => {
   );
 };
 
+// Renders ThemeProvider over PreferenceProvider under a swappable auth user, so a test
+// can drive an account switch through the preference query key the way the app does.
+const renderSwitchableAuth = () => {
+  const qc = makeTestQueryClient();
+  render(
+    <AnnouncerProvider>
+      <QueryClientProvider client={qc}>
+        <SwitchableAuth>
+          <PreferenceProvider>
+            <ThemeProvider>
+              <TestComponent />
+              <LoadedProbe />
+            </ThemeProvider>
+          </PreferenceProvider>
+        </SwitchableAuth>
+      </QueryClientProvider>
+    </AnnouncerProvider>,
+  );
+};
+
 const renderWithProviders = () => {
   const qc = makeTestQueryClient();
   render(
@@ -253,21 +273,7 @@ describe('ThemeContext', () => {
     const user = userEvent.setup();
     (APIs.user.getUserPreferences as Mock).mockResolvedValueOnce({ theme: 'g100' });
     (APIs.user.updateUserPreferences as Mock).mockResolvedValue({});
-    const qc = makeTestQueryClient();
-    render(
-      <AnnouncerProvider>
-        <QueryClientProvider client={qc}>
-          <SwitchableAuth>
-            <PreferenceProvider>
-              <ThemeProvider>
-                <TestComponent />
-                <LoadedProbe />
-              </ThemeProvider>
-            </PreferenceProvider>
-          </SwitchableAuth>
-        </QueryClientProvider>
-      </AnnouncerProvider>,
-    );
+    renderSwitchableAuth();
     await waitFor(() => {
       expect(screen.getByTestId('theme-value').textContent).toBe('g100');
     });
@@ -282,6 +288,46 @@ describe('ThemeContext', () => {
     });
     expect(screen.getByTestId('theme-value').textContent).toBe('g10');
     expect(document.documentElement.dataset.carbonTheme).toBe('g10');
+  });
+
+  it('does not let a theme set during an account switch survive hydration', async () => {
+    const user = userEvent.setup();
+    let settleIncoming: ((preference: { theme: string }) => void) | undefined;
+    (APIs.user.getUserPreferences as Mock)
+      .mockResolvedValueOnce({ theme: 'g10' })
+      .mockImplementationOnce(
+        () =>
+          new Promise<{ theme: string }>((resolve) => {
+            settleIncoming = resolve;
+          }),
+      );
+    (APIs.user.updateUserPreferences as Mock).mockResolvedValue({});
+    renderSwitchableAuth();
+    await waitFor(() => {
+      expect(screen.getByTestId('preference-loaded').textContent).toBe('true');
+    });
+
+    await user.click(screen.getByText('Switch account'));
+    await waitFor(() => {
+      expect(screen.getByTestId('preference-loaded').textContent).toBe('false');
+    });
+
+    // These two only show that the override is not painted, which the activeTheme
+    // fallback alone already guarantees. The guard's real subject is the next block.
+    await user.click(screen.getByText('Set g100'));
+    expect(screen.getByTestId('theme-value').textContent).toBe('g10');
+    expect(document.documentElement.dataset.carbonTheme).toBe('g10');
+
+    // Without the guard the call above latches an invisible override, and hydration ends
+    // on g100 instead of the incoming account's own g90.
+    await act(async () => {
+      settleIncoming?.({ theme: 'g90' });
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('theme-value').textContent).toBe('g90');
+    });
+    expect(document.documentElement.dataset.carbonTheme).toBe('g90');
+    expect(APIs.user.updateUserPreferences).not.toHaveBeenCalled();
   });
 
   it('ignores toggleTheme when the preference GET failed', async () => {
