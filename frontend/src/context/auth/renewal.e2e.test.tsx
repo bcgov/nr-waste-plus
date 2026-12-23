@@ -99,7 +99,7 @@ const storedExpiresAt = async (page: Page): Promise<number | null> =>
     return raw ? (JSON.parse(raw).expires_at as number) : null;
   }, getMockUserStorageKey());
 
-test.describe('Activity-based session renewal @idir-only', () => {
+test.describe('Session renewal @idir-only', () => {
   test('renews an active user inside the 60 s margin', async ({ page }, testInfo) => {
     // Inside the 60 s margin at mount: renewal fires on the initial evaluation,
     // avoiding the 30 s-clamped timer racing the 30 s evaluation dedupe.
@@ -116,19 +116,21 @@ test.describe('Activity-based session renewal @idir-only', () => {
     await expect.poll(() => storedExpiresAt(page)).toBeGreaterThan(seededExpiry);
   });
 
-  test('clears an idle expired session without contacting the token endpoint', async ({
-    page,
-  }, testInfo) => {
+  test('renews an expired session while the tab is hidden', async ({ page }, testInfo) => {
+    // A backgrounded tab is no longer a reason to leave a session to lapse:
+    // the refresh token decides, so the hidden mount must still renew.
     await page.addInitScript(() => {
       Object.defineProperty(document, 'hidden', { get: () => true, configurable: true });
     });
-    const { tokenCalls } = await seedSession(page, testInfo, Math.floor(Date.now() / 1000) - 10);
+    const seededExpiry = Math.floor(Date.now() / 1000) - 10;
+    const { tokenCalls } = await seedSession(page, testInfo, seededExpiry);
 
     await page.goto('/');
 
-    await expect(page.getByTestId('landing-button__idir')).toBeVisible();
-    await expect(page.getByTestId('landing-button__bceid')).toBeVisible();
-    await expect.poll(() => tokenCalls()).toBe(0);
+    await expect.poll(() => tokenCalls()).toBeGreaterThan(0);
+    await expect(page.locator('.cds--header__name')).toBeVisible();
+    await expect(page.getByTestId('landing-button__idir')).toHaveCount(0);
+    await expect.poll(() => storedExpiresAt(page)).toBeGreaterThan(seededExpiry);
   });
 
   test('clears the session after two failed renewals with an observable signal', async ({

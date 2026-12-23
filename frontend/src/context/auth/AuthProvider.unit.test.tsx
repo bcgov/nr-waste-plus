@@ -47,6 +47,15 @@ const mockSession = (user: User | null): void => {
 };
 
 /**
+ * Backgrounds the tab before the provider mounts. The provider no longer reads
+ * visibility, so this is the guard that fails if a visibility gate is ever
+ * reintroduced into the renewal path.
+ */
+const mockHiddenTab = (): void => {
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+};
+
+/**
  * Renders the provider and returns a live ref to the latest context value.
  */
 const renderWithProvider = () => {
@@ -119,12 +128,14 @@ describe('AuthProvider', () => {
     expect(context.current?.renewalError).toBeUndefined();
   });
 
-  it('renews an idle user while the SSO refresh token is still valid', async () => {
+  it('renews an idle user in a hidden tab while the SSO refresh token is still valid', async () => {
+    mockHiddenTab();
     const renewed = fakeOidcUser({ expires_at: Math.floor(Date.now() / 1000) + 600 });
     mockSession(fakeOidcUser({ expires_at: Math.floor(Date.now() / 1000) + 10 }));
     keycloakService.ensureFreshUser.mockResolvedValue(renewed);
     const context = await renderWithProvider();
 
+    expect(document.hidden).toBe(true);
     expect(keycloakService.ensureFreshUser).toHaveBeenCalledTimes(1);
     expect(keycloakService.removeUserLocally).not.toHaveBeenCalled();
     expect(context.current?.isLoggedIn).toBe(true);
