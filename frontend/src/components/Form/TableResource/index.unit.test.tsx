@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/* eslint-disable testing-library/prefer-user-event -- fireEvent is intentional here: userEvent hangs under V8 coverage with Carbon's async popover/pagination/expandable-row updates (see inline notes at each call site). */
 import { CheckmarkFilled, CloseFilled, Edit } from '@carbon/icons-react';
 import { QueryClientProvider } from '@tanstack/react-query';
 import { fireEvent, render, screen } from '@testing-library/react';

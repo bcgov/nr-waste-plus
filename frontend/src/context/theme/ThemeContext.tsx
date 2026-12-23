@@ -7,6 +7,7 @@ import type { CarbonTheme } from '@/types/preference.types';
  */
 export type ThemeContextData = {
   theme: CarbonTheme;
+  /** No-op until the stored preferences have loaded, so an override cannot latch ahead of them. */
   setTheme: (theme: CarbonTheme) => void;
   toggleTheme: () => void;
 };

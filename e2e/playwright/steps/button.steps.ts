@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, type Response } from "@playwright/test
 import { Given, Then, When } from "../fixtures";
 import { kindFromTags } from "../fixtures/shared-context.fixture.ts";
 import { button, clickButton } from "../support/locators.ts";
+import { clickThemeToggle, waitForPreferenceLoad } from "../support/preferences.ts";
 
 const selectPreferenceOption = async (
   page: Page,
@@ -100,12 +101,7 @@ When("I close the profile panel", async ({ page }) => {
 });
 
 When("I click on the theme toggle", async ({ page }) => {
-  // The toggle's aria-label names the mode it switches TO, so there is no
-  // stable accessible name for "theme toggle" to click by.
-  // TODO(a11y-name): Carbon HeaderGlobalAction has no "theme toggle" name.
-  const toggle = page.getByTestId("theme-toggle");
-  await expect(toggle).toBeVisible();
-  await toggle.click();
+  await clickThemeToggle(page);
 });
 
 Then(
@@ -119,13 +115,16 @@ Then(
 );
 
 Given("the app is in light mode", async ({ page }) => {
+  // Wait for the persisted preference to hydrate before reading the toggle's
+  // aria-label; while loading, the app shows the default light theme.
+  await waitForPreferenceLoad(page);
   // The aria-label names the target mode, so the current mode is the opposite.
   // Persisted preferences can start the account in dark mode; normalize first.
   // TODO(a11y-name): the toggle is only addressable via its data-testid.
   const toggle = page.getByTestId("theme-toggle");
   await expect(toggle).toBeVisible({ timeout: 30_000 });
   if ((await toggle.getAttribute("aria-label")) === "Switch to light mode") {
-    await toggle.click();
+    await clickThemeToggle(page);
   }
   await expect(toggle).toHaveAttribute("aria-label", "Switch to dark mode");
 });
