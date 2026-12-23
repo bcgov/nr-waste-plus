@@ -8,7 +8,16 @@ set -uo pipefail
 
 OC_CLI_VERSION="${OC_CLI_VERSION:-4.18}"
 OC=(oc --request-timeout=15s)
+# `--request-timeout` alone does not bound a call: one status poll hung for 76s
+# in a run that passed its verification in the cluster. Reads go through
+# `timeout` so a wedged connection surfaces as a failed attempt instead of
+# quietly consuming the verification budget.
+OC_CALL_TIMEOUT="${OC_CALL_TIMEOUT:-45}"
 JOB_TEMPLATE="nr-waste-plus-tools-minio-presign"
+
+ocq() {
+  timeout "${OC_CALL_TIMEOUT}" "${OC[@]}" "$@"
+}
 
 retry() {
   local attempts="$1"
@@ -30,7 +39,7 @@ login() {
 }
 
 create_job() {
-  local rendered patched
+  local rendered patched owner
   rendered=$("${OC[@]}" create job --from="cronjob/${JOB_TEMPLATE}" "${JOB_NAME}" \
     -n "${OC_NAMESPACE}" --dry-run=client -o yaml) || return 1
   patched=$(printf '%s\n' "${rendered}" \
@@ -39,7 +48,32 @@ create_job() {
     echo "::error::PR_NUMBER was not patched into the ${JOB_NAME} job template."
     return 1
   }
-  printf '%s\n' "${patched}" | "${OC[@]}" apply -f -
+  printf '%s\n' "${patched}" | "${OC[@]}" apply -f - || return 1
+
+  # `oc create job --from=cronjob` sets a controller ownerReference back to the
+  # template, which hands this Job to the CronJob controller's job-history
+  # pruning. Every PR creates Jobs from the one shared template, so that
+  # pruning is cross-run: a run that finished first could delete a Job another
+  # run was still polling, and that run reported a passing check as
+  # `succeeded=0, failed=0`. Orphan the Job so cleanup belongs to this script
+  # and to ttlSecondsAfterFinished on the template, not to the CronJob.
+  # A merge patch with null removes the key, so this is safe when the reference
+  # is already absent.
+  "${OC[@]}" patch job "${JOB_NAME}" -n "${OC_NAMESPACE}" --type=merge \
+    -p '{"metadata":{"ownerReferences":null}}' >/dev/null || {
+      echo "::error::Could not detach ${JOB_NAME} from cronjob/${JOB_TEMPLATE}."
+      return 1
+    }
+  owner=$(ocq get job "${JOB_NAME}" -n "${OC_NAMESPACE}" \
+    -o jsonpath='{.metadata.ownerReferences[*].name}' 2>&1) || {
+      echo "::error::Could not confirm ownership of ${JOB_NAME}: $(printf '%s' "${owner}" | tr '\n' ' ')"
+      return 1
+    }
+  if [ -n "${owner}" ]; then
+    echo "::error::${JOB_NAME} still points at owner ${owner}; CronJob pruning can still reach it."
+    return 1
+  fi
+  echo "Created ${JOB_NAME} with no CronJob ownerReference."
 }
 
 remove_bucket() {
@@ -59,26 +93,63 @@ remove_bucket() {
   echo "Removed bucket ${OBJECT_STORAGE_BUCKET} (if it existed)."
 }
 
+cluster_recorded_completion() {
+  local job="$1"
+  local names
+  names=$(ocq get events -n "${OC_NAMESPACE}" \
+    --field-selector "reason=Completed,involvedObject.name=${job}" \
+    -o jsonpath='{.items[*].metadata.name}' 2>/dev/null || true)
+  [ -n "${names}" ]
+}
+
 wait_for_job() {
   local job="$1"
-  local timeout="$2"
-  local deadline=$(( $(date +%s) + timeout ))
-  local counts
-  local succeeded_count
-  local failed_count
+  local limit="$2"
+  local deadline=$(( $(date +%s) + limit ))
+  local out counts succeeded_count failed_count detail
   local poll_interval=2
+  local missing_reads=0
   succeeded=0
   failed=0
 
   while [ "$(date +%s)" -lt "${deadline}" ]; do
-    if ! counts=$(oc --request-timeout=15s get job "${job}" -n "${OC_NAMESPACE}" \
-      -o jsonpath='{.status.succeeded}/{.status.failed}' 2>/dev/null); then
-      echo "Could not read job ${job} status; retrying..."
-      sleep 2
+    if ! out=$(ocq get job "${job}" -n "${OC_NAMESPACE}" \
+      -o jsonpath='{.status.succeeded}/{.status.failed}' 2>&1); then
+      # Keep stderr. A Job that was collected, an expired token and an
+      # unreachable API server used to look identical here, and only the first
+      # of them can already mean the check passed.
+      detail=$(printf '%s' "${out}" | tr '\n' ' ')
+      if printf '%s' "${detail}" | grep -qi "not found"; then
+        missing_reads=$(( missing_reads + 1 ))
+        echo "Job ${job} is not readable (missing read ${missing_reads}/3)..."
+        # A finished Job may be collected before a poll lands on it. The
+        # Completed event is the cluster's own record that the smoke test ran
+        # to success, so recover the verdict instead of failing the PR.
+        if [ "${missing_reads}" -ge 3 ] && cluster_recorded_completion "${job}"; then
+          echo "::warning::Job ${job} was collected before this poll observed it, but the cluster recorded it as Completed. Reporting the presigned PUT and GET check as passed."
+          succeeded=1
+          return 0
+        fi
+      else
+        missing_reads=0
+        echo "Could not read job ${job}: ${detail}"
+      fi
+      sleep "${poll_interval}"
       continue
     fi
-    succeeded_count="${counts%%/*}"
-    failed_count="${counts##*/}"
+    missing_reads=0
+    counts=$(printf '%s\n' "${out}" | tail -n 1)
+    case "${counts}" in
+      */*)
+        succeeded_count="${counts%%/*}"
+        failed_count="${counts##*/}"
+        ;;
+      *)
+        echo "Unexpected status payload for ${job}: ${counts}"
+        sleep "${poll_interval}"
+        continue
+        ;;
+    esac
     succeeded_count="${succeeded_count:-0}"
     failed_count="${failed_count:-0}"
     if [ "${succeeded_count}" -ge 1 ] || [ "${failed_count}" -ge 1 ]; then
@@ -90,7 +161,8 @@ wait_for_job() {
     echo "Waiting for job ${job} (succeeded=${succeeded_count}, failed=${failed_count})..."
     sleep "${poll_interval}"
   done
-  echo "::error::Timed out waiting for job ${job} after ${timeout}s."
+  echo "::error::Timed out waiting for job ${job} after ${limit}s; it never reported success or failure."
+  return 1
 }
 
 main() {
@@ -123,13 +195,19 @@ main() {
 
   echo "Creating in-cluster verification job ${JOB_NAME}..."
   retry 8 create_job || return 1
-  wait_for_job "${JOB_NAME}" 300
+  wait_for_job "${JOB_NAME}" 300 || true
 
   echo "--- job logs ---"
   "${OC[@]}" logs "job/${JOB_NAME}" -n "${OC_NAMESPACE}" --tail=100 || true
   if [ "${succeeded}" -lt 1 ]; then
     echo "--- job description ---"
     "${OC[@]}" describe "job/${JOB_NAME}" -n "${OC_NAMESPACE}" || true
+    # describe returns nothing useful once the Job is collected, and a missing
+    # Job was indistinguishable from an unfinished one here. Events outlive the
+    # object, so they are the only surviving record of why it went.
+    echo "--- retained events for ${JOB_NAME} ---"
+    ocq get events -n "${OC_NAMESPACE}" --sort-by=.lastTimestamp 2>/dev/null |
+      grep -F "${JOB_NAME}" || echo "(no retained events for ${JOB_NAME})"
   fi
   "${OC[@]}" delete "job/${JOB_NAME}" -n "${OC_NAMESPACE}" --ignore-not-found || true
   if [ "${succeeded}" -lt 1 ]; then
