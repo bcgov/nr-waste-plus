@@ -1,9 +1,10 @@
-import { QueryClientProvider } from '@tanstack/react-query';
+import { QueryClientProvider, useQuery } from '@tanstack/react-query';
 import { waitFor } from '@testing-library/dom';
-import { render, screen } from '@testing-library/react';
+import { act, render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { describe, it, expect, vi, type Mock, beforeEach } from 'vitest';
 
+import { queryKeys } from '@/config/react-query/queryKeys';
 import { makeTestQueryClient } from '@/config/tests/renderWithApp';
 import AnnouncerProvider from '@/context/announcer/AnnouncerProvider';
 import { PreferenceProvider } from '@/context/preference/PreferenceProvider';
@@ -33,6 +34,17 @@ const TestComponent = () => {
       <button onClick={toggleTheme}>Toggle</button>
     </div>
   );
+};
+
+// Read-only observer on the preference query (never fetches) that renders whether the
+// latest fetch failed, so a test can wait for a failed refetch to reach the DOM.
+const RefetchErrorProbe = () => {
+  const { isError } = useQuery({
+    queryKey: queryKeys.preference.userPreference(undefined),
+    queryFn: () => APIs.user.getUserPreferences(),
+    enabled: false,
+  });
+  return <span data-testid="refetch-error">{String(isError)}</span>;
 };
 
 const renderWithProviders = () => {
@@ -166,6 +178,43 @@ describe('ThemeContext', () => {
     expect(document.documentElement.dataset.carbonTheme).toBe('g10');
     expect(screen.getByTestId('app-announcer').textContent).toBe('');
     expect(APIs.user.updateUserPreferences).not.toHaveBeenCalled();
+  });
+
+  it('keeps the user toggle when a background refetch fails after load', async () => {
+    const user = userEvent.setup();
+    (APIs.user.getUserPreferences as Mock).mockResolvedValueOnce({ theme: 'g10' });
+    (APIs.user.updateUserPreferences as Mock).mockResolvedValue({});
+    const qc = makeTestQueryClient();
+    render(
+      <AnnouncerProvider>
+        <QueryClientProvider client={qc}>
+          <PreferenceProvider>
+            <ThemeProvider>
+              <TestComponent />
+            </ThemeProvider>
+          </PreferenceProvider>
+          <RefetchErrorProbe />
+        </QueryClientProvider>
+      </AnnouncerProvider>,
+    );
+    await waitFor(() => {
+      expect(screen.getByTestId('theme-value').textContent).toBe('g10');
+    });
+
+    await user.click(screen.getByText('Toggle'));
+    expect(screen.getByTestId('theme-value').textContent).toBe('g100');
+
+    (APIs.user.getUserPreferences as Mock).mockRejectedValueOnce(new Error('network down'));
+    await act(async () => {
+      await qc.refetchQueries({ queryKey: ['preference'] });
+    });
+    await waitFor(() => {
+      expect(screen.getByTestId('refetch-error').textContent).toBe('true');
+    });
+
+    expect(APIs.user.getUserPreferences).toHaveBeenCalledTimes(2);
+    expect(screen.getByTestId('theme-value').textContent).toBe('g100');
+    expect(document.documentElement.dataset.carbonTheme).toBe('g100');
   });
 
   it('ignores toggleTheme when the preference GET failed', async () => {

@@ -8,7 +8,7 @@ import { PreferenceContext } from './PreferenceContext';
  * @returns {PreferenceContextType} An object with:
  *   - userPreference: UserPreference — The current user preferences object.
  *   - updatePreferences(preference: Partial<UserPreference>): void — Function to update user preferences.
- *   - isLoaded: boolean — True only when the saved preferences were fetched successfully.
+ *   - isLoaded: boolean — True once a saved record has been loaded successfully. Stays true if a later refetch fails.
  *
  * @throws {Error} If used outside of a PreferenceProvider.
  */
