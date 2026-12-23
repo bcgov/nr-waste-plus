@@ -154,6 +154,25 @@ describe('useTableToolbar', () => {
     expect(result.current.onToggleHeader).toBeDefined();
   });
 
+  it('does not save or change headers when toggled before isLoaded', () => {
+    const updatePreferences = vi.fn();
+    mockUsePreference.mockReturnValue({
+      userPreference: { tableHeaders: {} },
+      updatePreferences,
+      isLoaded: false,
+    });
+
+    const { result } = renderHook(() => useTableToolbar('test-table', headers));
+    const before = result.current.tableHeaders;
+
+    act(() => {
+      result.current.onToggleHeader('col-email');
+    });
+
+    expect(updatePreferences).not.toHaveBeenCalled();
+    expect(result.current.tableHeaders).toBe(before);
+  });
+
   it('handles toggling and preserves unaffected headers', () => {
     const updatePreferences = vi.fn();
     mockUsePreference.mockReturnValue({

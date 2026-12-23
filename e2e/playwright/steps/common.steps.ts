@@ -1,15 +1,28 @@
 import { expect } from "@playwright/test";
 
-import { Given, Then } from "../fixtures";
+import { Given, Then, When } from "../fixtures";
 import { appReady } from "../fixtures/app-ready.ts";
 import { connectionBudget } from "../fixtures/connection-budget.ts";
+import {
+  armPreferenceLoad,
+  waitForPreferenceLoad,
+} from "../support/preferences.ts";
 
 Given("I visit {string}", async ({ page }, path: string) => {
   // A document navigation reopens the app's asset burst, which the Silver
   // route rate-limits per client IP (guide §0). SPA route changes do not.
   await connectionBudget.beforePageLoad();
+  armPreferenceLoad(page);
   await page.goto(path, { waitUntil: "domcontentloaded" });
   await appReady(page);
+});
+
+When("I reload the page", async ({ page }) => {
+  await connectionBudget.beforePageLoad();
+  armPreferenceLoad(page);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await appReady(page);
+  await waitForPreferenceLoad(page);
 });
 
 Then(
