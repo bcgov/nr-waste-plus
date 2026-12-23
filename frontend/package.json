@@ -45,7 +45,7 @@
     "@tanstack/react-form": "^1.32.0",
     "@tanstack/react-query": "^5.90.16",
     "@tanstack/react-router": "^1.170.45",
-    "axios": "^1.15.2",
+    "axios": "^1.22.0",
     "exceljs": "^4.4.0",
     "idb": "^8.0.3",
     "lodash": "^4.18.1",
