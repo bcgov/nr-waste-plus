@@ -62,7 +62,7 @@ const {
   getSeverity,
 } = loadTokens();
 
-test("tokenVar maps Carbon feature names with the Cypress prefix rules", () => {
+test("tokenVar maps Carbon feature names with the prefix rules", () => {
   assert.equal(tokenVar("$layout-04"), "--cds-layout-04");
   assert.equal(tokenVar("layout-04"), "--cds-layout-04");
   assert.equal(tokenVar("cds--btn--primary"), "--cds-btn--primary");

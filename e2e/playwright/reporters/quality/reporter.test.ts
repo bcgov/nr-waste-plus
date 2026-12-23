@@ -128,7 +128,7 @@ test("failed tests render their title, file, duration and error", () => {
     results: [],
     outcome: () => "unexpected",
     titlePath: () => ["search.feature", "finds a record"],
-    location: { file: "cypress/cypress/e2e/search.feature", line: 12, column: 3 },
+    location: { file: "e2e/features/search.feature", line: 12, column: 3 },
   } as unknown as TestCase;
   const result = {
     attachments: [],
@@ -146,7 +146,7 @@ test("failed tests render their title, file, duration and error", () => {
   assert.match(markdown, /^## Failed tests$/m);
   assert.match(
     markdown,
-    /^\| search\.feature > finds a record \| e2e\/search\.feature \| 3210 ms \| locator\.resolve: expected visible \|$/m,
+    /^\| search\.feature > finds a record \| e2e\/features\/search\.feature \| 3210 ms \| locator\.resolve: expected visible \|$/m,
   );
 
   fs.rmSync(outputDir, { recursive: true, force: true });
@@ -188,7 +188,7 @@ test("a run with quality attachments writes every summary section", () => {
     results: [],
     outcome: () => "expected",
     titlePath: () => ["lighthouse.feature", "audits the home page"],
-    location: { file: "cypress/cypress/e2e/lighthouse.feature" },
+    location: { file: "e2e/features/lighthouse.feature" },
   } as unknown as TestCase;
   const result = {
     attachments,

@@ -74,7 +74,7 @@ export function normalizeSpace(value: string): string {
     .join(" ");
 }
 
-/** Fixed Cypress precedence: named region first, then the literal selectors. */
+/** Fixed precedence: named region first, then the literal selectors. */
 export function regionSelectorCandidates(region: string): string[] {
   const trimmed = region.trim();
   const named = NAMED_REGIONS[trimmed.toLowerCase()];
@@ -88,7 +88,7 @@ export function regionSelectorCandidates(region: string): string[] {
   return candidates;
 }
 
-/** Returns null for a valid hierarchy, otherwise the Cypress-style message. */
+/** Returns null for a valid hierarchy, otherwise the formatted message. */
 export function headingHierarchyError(tags: readonly string[], region: string): string | null {
   if (tags.length === 0) return `No headings found in region "${region}".`;
 

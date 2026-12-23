@@ -12,9 +12,9 @@ export interface StepElement {
 }
 
 /**
- * Cypress `resolveElementByTypeAndText` resolves `button` as
- * `cy.contains('button', text)`, `heading` as the first h1..h6 containing the
- * text, and falls back to `cy.contains(text)` for the remaining types.
+ * Element resolution by type: `button` matches the first button carrying the
+ * text, `heading` the first h1..h6 containing it, and the remaining types
+ * fall back to any element carrying the text.
  */
 export async function resolveElementByTypeAndText(
   page: Page,

@@ -10,7 +10,7 @@ import { textPattern } from "./text.ts";
 
 const PROBE_TIMEOUT = 15_000;
 
-/** Cypress probed `div#root` before walking the DOM; keep that mount barrier. */
+/** Probe `div#root` before walking the DOM; keep that mount barrier. */
 async function appMounted(page: Page): Promise<void> {
   await expect(page.getByTestId("loading")).toHaveCount(0, { timeout: 10_000 });
   await expect(page.locator("div#root")).toBeAttached({ timeout: 10_000 });
@@ -23,7 +23,7 @@ async function firstPresent(candidates: readonly Locator[]): Promise<Locator | n
   return null;
 }
 
-/** Picks the first existing candidate, with Cypress' ordered precedence. */
+/** Picks the first existing candidate, in the pinned precedence. */
 async function probeCandidates(
   page: Page,
   candidates: readonly Locator[],
@@ -41,7 +41,7 @@ async function probeCandidates(
 }
 
 /**
- * Mirrors Cypress `resolveRegionSelector`: the named region wins, then the
+ * Region resolution order: the named region wins, then the
  * literal / aria-label / test-id / labelled-region candidates in that order.
  * There is no Playwright matcher that returns a selector string, so the last
  * step is a small querySelector walk inside the page.
@@ -69,7 +69,7 @@ export async function resolveRegionSelector(page: Page, region: string): Promise
       try {
         if (document.querySelector(selector)) return selector;
       } catch {
-        // An invalid literal candidate is skipped, as in the Cypress helper.
+        // An invalid literal candidate is skipped rather than fatal.
       }
     }
     return null;
@@ -80,14 +80,14 @@ export async function resolveRegionSelector(page: Page, region: string): Promise
   return resolved;
 }
 
-/** Resets to the document body, the same starting point Cypress used. */
+/** Resets to the document body, the audit's starting point. */
 export function resetFocusToBody(page: Page): Promise<void> {
   return page.evaluate(() => {
     (document.body as HTMLElement).focus();
   });
 }
 
-/** Cypress `findFocusableElement`, expressed with web-first locator probes. */
+/** Focusable-element lookup, expressed with web-first locator probes. */
 export async function focusableByLabel(page: Page, label: string): Promise<Locator> {
   const trimmed = label.trim();
   await appMounted(page);
@@ -103,7 +103,7 @@ export async function focusableByLabel(page: Page, label: string): Promise<Locat
   );
 }
 
-/** Cypress `findInputElement`, including the pinned Carbon search field. */
+/** Input-element lookup, including the pinned Carbon search field. */
 export async function inputForStep(page: Page, identifier: string): Promise<Locator> {
   const trimmed = identifier.trim();
   if (/^[.#[]/.test(trimmed)) return page.locator(trimmed).first();
@@ -123,7 +123,7 @@ export async function inputForStep(page: Page, identifier: string): Promise<Loca
   return (await firstPresent(candidates)) ?? focusableByLabel(page, trimmed);
 }
 
-/** Cypress `findLiveRegion`: role, aria-label, test-id, then text fallback. */
+/** Live-region lookup: role, aria-label, test-id, then text fallback. */
 export async function liveRegionForStep(page: Page, region: string): Promise<Locator> {
   const trimmed = region.trim();
   if (/^[.#[]/.test(trimmed)) return page.locator(trimmed).first();
