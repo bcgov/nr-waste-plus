@@ -64,13 +64,17 @@ create_job() {
       echo "::error::Could not detach ${JOB_NAME} from cronjob/${JOB_TEMPLATE}."
       return 1
     }
-  owner=$(ocq get job "${JOB_NAME}" -n "${OC_NAMESPACE}" \
-    -o jsonpath='{.metadata.ownerReferences[*].name}' 2>&1) || {
-      echo "::error::Could not confirm ownership of ${JOB_NAME}: $(printf '%s' "${owner}" | tr '\n' ' ')"
-      return 1
-    }
+  # Read the confirmation from stdout only. `oc` writes its token warning, and
+  # intermittently memcache errors, to stderr even when the call succeeds, so
+  # folding stderr into the captured value made a correctly detached Job look
+  # like it still had an owner and failed this step on all eight retries.
+  if ! owner=$(ocq get job "${JOB_NAME}" -n "${OC_NAMESPACE}" \
+    -o jsonpath='{.metadata.ownerReferences[*].name}' 2>/dev/null); then
+    echo "::error::Could not read ${JOB_NAME} to confirm it is detached from cronjob/${JOB_TEMPLATE}."
+    return 1
+  fi
   if [ -n "${owner}" ]; then
-    echo "::error::${JOB_NAME} still points at owner ${owner}; CronJob pruning can still reach it."
+    echo "::error::${JOB_NAME} still has ownerReference ${owner}; CronJob pruning can still reach it."
     return 1
   fi
   echo "Created ${JOB_NAME} with no CronJob ownerReference."
@@ -138,7 +142,10 @@ wait_for_job() {
       continue
     fi
     missing_reads=0
-    counts=$(printf '%s\n' "${out}" | tail -n 1)
+    # Select the payload by shape rather than position: 2>&1 folds oc's token
+    # warning and memcache lines into the same capture, so the last line is not
+    # reliably the jsonpath output.
+    counts=$(printf '%s\n' "${out}" | grep -E '^[0-9]*/[0-9]*$' | tail -n 1)
     case "${counts}" in
       */*)
         succeeded_count="${counts%%/*}"
