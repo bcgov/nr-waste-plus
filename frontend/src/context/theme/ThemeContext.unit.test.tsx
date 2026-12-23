@@ -52,7 +52,7 @@ const renderWithProviders = () => {
 
 describe('ThemeContext', () => {
   beforeEach(() => {
-    vi.clearAllMocks();
+    vi.resetAllMocks();
   });
 
   it('provides the default theme', () => {
@@ -123,6 +123,34 @@ describe('ThemeContext', () => {
     await waitFor(() => {
       expect(screen.getByTestId('app-announcer').textContent).toBe('');
     });
+  });
+
+  it('adopts the persisted dark theme once preferences load', async () => {
+    (APIs.user.getUserPreferences as Mock).mockResolvedValueOnce({ theme: 'g100' });
+    renderWithProviders();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('theme-value').textContent).toBe('g100');
+    });
+    expect(document.documentElement.dataset.carbonTheme).toBe('g100');
+    expect(screen.getByTestId('app-announcer').textContent).toBe('');
+  });
+
+  it('does not clobber a user toggle with a stale preference refetch', async () => {
+    const user = userEvent.setup();
+    (APIs.user.getUserPreferences as Mock).mockResolvedValue({ theme: 'g100' });
+    (APIs.user.updateUserPreferences as Mock).mockResolvedValue({});
+    renderWithProviders();
+
+    await waitFor(() => {
+      expect(screen.getByTestId('theme-value').textContent).toBe('g100');
+    });
+    await user.click(screen.getByText('Toggle'));
+    await waitFor(() => {
+      expect(screen.getByTestId('theme-value').textContent).toBe('g10');
+    });
+    expect(APIs.user.updateUserPreferences).toHaveBeenCalledWith({ theme: 'g10' });
+    expect(document.documentElement.dataset.carbonTheme).toBe('g10');
   });
 
   it('throws if useTheme is used outside of ThemeProvider', async () => {

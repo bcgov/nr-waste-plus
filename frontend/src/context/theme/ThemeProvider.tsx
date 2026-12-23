@@ -16,32 +16,41 @@ import { ThemeContext } from './ThemeContext';
  */
 export const ThemeProvider = ({ children }: { children: ReactNode }) => {
   const preferences = usePreference();
-  const { updatePreferences, userPreference } = preferences;
+  const { updatePreferences, userPreference, isLoaded } = preferences;
   const { announce } = useAnnouncer();
   const [theme, setTheme] = useState<CarbonTheme | undefined>(undefined);
+  const userOverrideRef = useRef(false);
 
-  // Adopt the persisted preference exactly once, on initial load. After that the
-  // local theme is the source of truth so a user-initiated toggle is never
-  // clobbered by a re-sync (e.g. a refetch that echoes a stale value).
-  const initialSyncDone = useRef(false);
+  // PreferenceProvider exposes the default theme ('g10') until the user's saved
+  // preferences have loaded. Adopting before `isLoaded` permanently latches the
+  // default and discards the persisted theme on every reload. Reset the override
+  // flag while a new user's preferences are loading so an account switch also
+  // adopts the right theme.
   useEffect(() => {
-    if (initialSyncDone.current || !userPreference?.theme) {
+    if (!isLoaded) {
+      userOverrideRef.current = false;
       return;
     }
-    initialSyncDone.current = true;
-    setTheme(userPreference.theme);
-  }, [userPreference]);
+    if (!userOverrideRef.current && userPreference?.theme) {
+      setTheme(userPreference.theme);
+    }
+  }, [isLoaded, userPreference?.theme]);
+
+  const activeTheme: CarbonTheme = theme ?? (isLoaded ? userPreference.theme : 'g10');
 
   useLayoutEffect(() => {
-    if (theme) {
-      document.documentElement.dataset.carbonTheme = theme;
-    }
-  }, [theme]);
+    document.documentElement.dataset.carbonTheme = activeTheme;
+  }, [activeTheme]);
 
   const contextValue = useMemo(() => {
-    const toggleTheme = () => {
-      const nextTheme = (theme ?? userPreference?.theme ?? 'g10') === 'g10' ? 'g100' : 'g10';
+    const setUserTheme = (nextTheme: CarbonTheme) => {
+      userOverrideRef.current = true;
       setTheme(nextTheme);
+    };
+
+    const toggleTheme = () => {
+      const nextTheme = activeTheme === 'g10' ? 'g100' : 'g10';
+      setUserTheme(nextTheme);
       announce(nextTheme === 'g100' ? 'Dark mode enabled' : 'Light mode enabled');
       // Kick off the persistence synchronously so the preference response is
       // already in flight when the e2e test waits for it.
@@ -49,16 +58,15 @@ export const ThemeProvider = ({ children }: { children: ReactNode }) => {
     };
 
     return {
-      theme: theme ?? 'g10',
-      setTheme,
+      theme: activeTheme,
+      setTheme: setUserTheme,
       toggleTheme,
     };
-  }, [theme, userPreference, setTheme, updatePreferences, announce]);
+  }, [activeTheme, updatePreferences, announce]);
 
-  // Only render Theme when theme is set.
   return (
     <ThemeContext.Provider value={contextValue}>
-      {theme ? <Theme theme={theme}>{children}</Theme> : null}
+      <Theme theme={activeTheme}>{children}</Theme>
     </ThemeContext.Provider>
   );
 };
