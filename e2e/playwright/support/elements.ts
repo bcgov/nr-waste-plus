@@ -12,9 +12,16 @@ export interface StepElement {
 }
 
 /**
- * Element resolution by type: `button` matches the first button carrying the
- * text, `heading` the first h1..h6 containing it, and the remaining types
- * fall back to any element carrying the text.
+ * Resolves the element a step names, by type.
+ *
+ * `button` delegates to the ordered lookup in locators.ts, which can return a
+ * test-id target, a submit input, an anchor or the tooltip trigger as well as
+ * a button. `link` delegates to the anchor-only counterpart, which matches
+ * `role=link` and nothing else. `heading`/`headings` take the first h1..h6
+ * whose subtree contains the text, `input`/`field` and `image`/`icon` match
+ * value, placeholder, alt or aria-label attributes, and `section` and
+ * `div`/`card` select a subtree that contains the text. Only an unrecognised
+ * type falls back to the first element whose text matches.
  */
 export async function resolveElementByTypeAndText(
   page: Page,
