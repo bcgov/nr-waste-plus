@@ -1,6 +1,6 @@
 import nodePath from "node:path";
 
-import { expect } from "@playwright/test";
+import { expect, type APIResponse, type Route } from "@playwright/test";
 
 import { baseURL } from "../env.ts";
 import { Given, Then, When } from "../fixtures";
@@ -88,12 +88,33 @@ Given(
   },
 );
 
+/**
+ * A rejected route.fetch renders as an error whose call log lists the outgoing
+ * request headers. Reports serialize that error and its cause, so a raw rethrow
+ * puts session material into the uploaded HTML, JUnit and JSON output. Keep only
+ * the reason line and the URL, and scrub the original before it travels as cause.
+ */
+async function fetchRoutedRequest(route: Route): Promise<APIResponse> {
+  try {
+    return await route.fetch();
+  } catch (error) {
+    const reason = String((error as Error)?.message ?? error).split("\n", 1)[0];
+    if (error instanceof Error) {
+      error.message = reason;
+      error.stack = `Error: ${reason}`;
+    }
+    throw new Error(`route.fetch failed for ${route.request().url()}: ${reason}`, {
+      cause: error,
+    });
+  }
+}
+
 /** Mutates the real response instead of replacing it with a stub. */
 Given(
   "the reporting unit API for {string} returns no grade",
   async ({ page }, reportingUnitId: string) => {
     await page.route(`**/api/reporting-units/${reportingUnitId}`, async (route) => {
-      const response = await route.fetch();
+      const response = await fetchRoutedRequest(route);
       // Leave non-object response bodies untouched, so an error page or an
       // empty body from the backend passes through unchanged.
       if (!(response.headers()["content-type"] ?? "").includes("application/json")) {
