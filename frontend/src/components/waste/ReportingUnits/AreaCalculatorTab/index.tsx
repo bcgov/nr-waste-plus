@@ -190,41 +190,19 @@ export const buildAreaCalculatorModel = (block: AreaCalculatorBlockInput): AreaC
  * block, so a block change remounts and reseeds it.
  */
 const AreaCalculatorTab: FC<AreaCalculatorTabProps> = ({ model }) => {
-  const [roadSections, setRoadSections] = useState<RoadSectionRow[]>(() => [...model.roadSections]);
-  const [roadWidths, setRoadWidths] = useState<RoadWidths>(() => ({ ...model.roadWidths }));
+  // BlockAreaDetailsForm owns the row values now, seeded from `initialRows`, and
+  // reports the complete next array through `onChange`. The tab therefore keeps
+  // only what the card has reported: null means "no edit yet", so the server
+  // total stays authoritative and a refetch of the same block is reflected for
+  // free instead of being mistaken for a user edit.
+  const [reportedRows, setReportedRows] = useState<BlockAreaRow[] | null>(null);
+  const blockRows = reportedRows ?? model.blockRows;
 
-  // Seeding a full copy of the rows once at mount and comparing it to the model
-  // makes any model change look like a user edit: the tab would then sum stale
-  // rows and discard a fresh server total, and in read-only mode - where no edit
-  // is possible - it would be wrong every time. Edits are therefore tracked per
-  // row against the model, so untouched rows keep following the model and only
-  // rows the user actually changed (and not reverted) drive the client sum.
-  const [rowEdits, setRowEdits] = useState<Record<string, BlockAreaRow>>({});
-  const blockRows = model.blockRows.map((row) => rowEdits[row.id] ?? row);
-  const hasRowEdits = Object.keys(rowEdits).length > 0;
-
-  const handleBlockRowsChange = (next: readonly BlockAreaRow[]) => {
-    const draft = { ...rowEdits };
-
-    for (const row of next) {
-      const server = model.blockRows.find((candidate) => candidate.id === row.id);
-
-      if (server === undefined || JSON.stringify(server) !== JSON.stringify(row)) {
-        draft[row.id] = row;
-      } else {
-        // Back to the server value: the row is pristine again, so let it follow
-        // the model rather than pinning a copy that would block a later refresh.
-        delete draft[row.id];
-      }
-    }
-
-    setRowEdits(draft);
-  };
-
-  // D-016: the server total is authoritative while no row differs from the
-  // model; once one does, the frontend recalculates from the row net-waste
-  // values.
-  const totalNetWasteAreaHa = hasRowEdits ? sumNetWasteAreas(blockRows) : model.totalNetWasteAreaHa;
+  // D-016: the server total is authoritative until the card reports an edit;
+  // after that the frontend recalculates from the row net-waste values.
+  const totalNetWasteAreaHa = reportedRows
+    ? sumNetWasteAreas(blockRows)
+    : model.totalNetWasteAreaHa;
   const totalText = formatTotal(totalNetWasteAreaHa);
 
   // Cutting authority options are the block marks available to this tab. The
@@ -254,7 +232,7 @@ const AreaCalculatorTab: FC<AreaCalculatorTabProps> = ({ model }) => {
       <BlockAreaDetailsCard
         initialRows={model.blockRows}
         mode={model.mode}
-        onChange={handleBlockRowsChange}
+        onChange={setReportedRows}
       />
       <RoadAreaDetailsCard
         sections={model.roadSections}
