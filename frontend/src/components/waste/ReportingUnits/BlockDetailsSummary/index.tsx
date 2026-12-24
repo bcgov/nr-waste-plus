@@ -4,6 +4,7 @@ import { type FC } from 'react';
 import DateTag from '@/components/core/Tags/DateTag';
 import EmptyValueTag from '@/components/core/Tags/EmptyValueTag';
 import ReadonlyInput from '@/components/Form/ReadonlyInput';
+import { toTimberMarkStrings } from '@/components/waste/ReportingUnits/BlockDetailsTab/cards/SubmissionDetailsCard/shared/format';
 
 import type { BlockDetailsDto, ReportingUnitDto } from '@/types/reportingUnit.types';
 
@@ -12,28 +13,28 @@ import './index.scss';
 /** Block-details fields the summary strip can display when the block response provides them. */
 type SummaryBlockDetails = Pick<
   BlockDetailsDto,
-  'licenseNumber' | 'cuttingPermit' | 'timberMark' | 'updatedAt'
+  'licenseNumber' | 'cuttingPermit' | 'timberMark' | 'secondaryTimberMarks' | 'updatedAt'
 >;
 
 type BlockDetailsSummaryProps = {
   /** Reporting unit data whose read-only fields are shown in the summary card. */
   readonly data: ReportingUnitDto;
-  /** Optional block details supplying licence, cutting permit, timber mark and last-updated values. */
+  /** Optional block details supplying the row 2 identity, mark and update values. */
   readonly blockDetails?: SummaryBlockDetails;
 };
 
 /**
  * Read-only "Reporting unit summary" card for the block details page.
  *
- * Renders the eleven summary fields from Figma 273:31027 (client name, client
- * ID, district, grades, sampling option) and 273:31037 (licence No., cutting
- * permit, timber mark, survey date, FTA status, last updated) as
- * {@link ReadonlyInput} definition lists inside a bordered card. Row 1 values
+ * Renders the twelve summary fields from Figma 273:33930 — row 1 client name,
+ * client ID, district, grades, sampling option; row 2 licence No., cutting
+ * permit, timber mark, secondary mark, survey date, FTA status, last updated —
+ * as {@link ReadonlyInput} definition lists inside a bordered card. Row 1 values
  * come from the reporting unit; row 2 reads the available identity/update
  * fields from the block response and falls back to {@link EmptyValueTag}.
- * Survey date and FTA status stay placeholders until the FTA contract seam
- * lands (S11/#1251). Values are display-only: no inputs, edit controls or links
- * are rendered.
+ * Secondary marks are listed in payload order, comma-separated. Survey date and
+ * FTA status stay placeholders until the FTA contract seam lands (S11/#1251).
+ * Values are display-only: no inputs, edit controls or links are rendered.
  *
  * @param props - Component props.
  * @param props.data - The reporting unit to summarise.
@@ -88,8 +89,15 @@ const BlockDetailsSummary: FC<BlockDetailsSummaryProps> = ({ data, blockDetails 
           <EmptyValueTag value={blockDetails?.timberMark} />
         </ReadonlyInput>
       </Column>
+      <Column max={2} xlg={2} lg={2} md={4} sm={4}>
+        <ReadonlyInput label="Secondary mark">
+          <EmptyValueTag
+            value={toTimberMarkStrings(blockDetails?.secondaryTimberMarks).join(', ')}
+          />
+        </ReadonlyInput>
+      </Column>
       {/* Survey date and FTA status stay placeholders until the FTA contract seam (S11/#1251). */}
-      <Column max={3} xlg={3} lg={3} md={4} sm={4}>
+      <Column max={2} xlg={2} lg={2} md={4} sm={4}>
         <ReadonlyInput label="Survey date">
           <EmptyValueTag value={null} />
         </ReadonlyInput>
@@ -99,7 +107,7 @@ const BlockDetailsSummary: FC<BlockDetailsSummaryProps> = ({ data, blockDetails 
           <EmptyValueTag value={null} />
         </ReadonlyInput>
       </Column>
-      <Column max={4} xlg={4} lg={4} md={4} sm={4}>
+      <Column max={3} xlg={3} lg={3} md={4} sm={4}>
         <ReadonlyInput label="Last updated">
           {blockDetails?.updatedAt ? (
             <DateTag date={blockDetails.updatedAt} format="DD" />

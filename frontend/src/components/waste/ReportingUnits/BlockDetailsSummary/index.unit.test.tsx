@@ -27,13 +27,14 @@ const rowTwoSlots = [
   { label: 'Licence No.', testId: 'card-item-content-licence-no.' },
   { label: 'Cutting permit', testId: 'card-item-content-cutting-permit' },
   { label: 'Timber mark', testId: 'card-item-content-timber-mark' },
+  { label: 'Secondary mark', testId: 'card-item-content-secondary-mark' },
   { label: 'Survey date', testId: 'card-item-content-survey-date' },
   { label: 'FTA status', testId: 'card-item-content-fta-status' },
   { label: 'Last updated', testId: 'card-item-content-last-updated' },
 ] as const;
 
 describe('BlockDetailsSummary', () => {
-  it('renders exactly the eleven labels from Figma 273:31027 and 273:31037', () => {
+  it('renders exactly the twelve labels from Figma 273:33930', () => {
     render(<BlockDetailsSummary data={reportingUnit} />);
 
     const allSlots = [...rowOneSlots, ...rowTwoSlots];
@@ -77,6 +78,7 @@ describe('BlockDetailsSummary', () => {
           licenseNumber: 'A00123',
           cuttingPermit: '75',
           timberMark: '75/1AD',
+          secondaryTimberMarks: [{ mark: 'RT0001' }],
           updatedAt: '2026-01-15T10:30:00Z',
         }}
       />,
@@ -85,12 +87,32 @@ describe('BlockDetailsSummary', () => {
     expect(screen.getByTestId('card-item-content-licence-no.').textContent).toBe('A00123');
     expect(screen.getByTestId('card-item-content-cutting-permit').textContent).toBe('75');
     expect(screen.getByTestId('card-item-content-timber-mark').textContent).toBe('75/1AD');
+    expect(screen.getByTestId('card-item-content-secondary-mark').textContent).toBe('RT0001');
     expect(screen.getByTestId('card-item-content-last-updated').textContent).toBe(
       DateTime.fromISO('2026-01-15T10:30:00Z').toFormat('DD'),
     );
     // Still blocked on the FTA contract seam (S11/#1251).
     expect(screen.getByTestId('card-item-content-survey-date').textContent).toBe('-');
     expect(screen.getByTestId('card-item-content-fta-status').textContent).toBe('-');
+  });
+
+  it('lists every secondary mark in payload order and falls back to timberMark', () => {
+    render(
+      <BlockDetailsSummary
+        data={reportingUnit}
+        blockDetails={{
+          licenseNumber: null,
+          cuttingPermit: null,
+          timberMark: null,
+          secondaryTimberMarks: [{ mark: 'RT0001' }, { timberMark: 'RT0002' }, {}],
+          updatedAt: null,
+        }}
+      />,
+    );
+
+    expect(screen.getByTestId('card-item-content-secondary-mark').textContent).toBe(
+      'RT0001, RT0002',
+    );
   });
 
   it('does not render the retired Created on slot', () => {
