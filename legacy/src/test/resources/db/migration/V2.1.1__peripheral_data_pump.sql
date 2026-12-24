@@ -622,7 +622,7 @@ INSERT INTO PROV_FOREST_USE (forest_file_id,file_status_st,file_status_date,file
 
 
 INSERT INTO PROV_FOREST_USE (forest_file_id,file_status_st,file_status_date,file_type_code,forest_region,bcts_org_unit,sb_funded_ind,district_admin_zone,mgmt_unit_type,mgmt_unit_id,revision_count,entry_userid,entry_timestamp,update_userid,update_timestamp,forest_tenure_guid) VALUES
-	 ('A18979','HI',TIMESTAMP'1991-12-12 00:00:00','A01',1904,NULL,'N',NULL,'U','09',6,'IGNIMUS',TIMESTAMP'1991-07-12 19:00:00','IDIR\KEITH',TIMESTAMP'2024-12-30 07:05:00',X'b994a7a71e3e2408e05332b3228e5273');
+	 ('A18979','HI',TIMESTAMP'1991-12-12 00:00:00','A01',1831,NULL,'N',NULL,'U','09',6,'IGNIMUS',TIMESTAMP'1991-07-12 19:00:00','IDIR\KEITH',TIMESTAMP'2024-12-30 07:05:00',X'b994a7a71e3e2408e05332b3228e5273');
 
 
 INSERT INTO HAULING_AUTHORITY (timber_mark,forest_file_id,marking_method_code,marking_instrument_code,revision_count,entry_timestamp,update_userid,update_timestamp,entry_userid,hauling_authority_guid) VALUES

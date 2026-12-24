@@ -1169,7 +1169,3 @@ INSERT INTO THE.TENURE_FILE_STATUS_CODE (TENURE_FILE_STATUS_CODE,DESCRIPTION,EFF
 	 ('SU','Suspended',TIMESTAMP'2003-04-15 00:00:00',TIMESTAMP'9999-12-31 00:00:00',TIMESTAMP'2014-11-28 09:47:49'),
 	 ('TC','Trespass Investigation Complete',TIMESTAMP'2003-04-15 00:00:00',TIMESTAMP'9999-12-31 00:00:00',TIMESTAMP'2014-11-28 09:47:49'),
 	 ('TU','Trespass Under Investigation',TIMESTAMP'2003-04-15 00:00:00',TIMESTAMP'9999-12-31 00:00:00',TIMESTAMP'2014-11-28 09:47:49');
-
-INSERT INTO ORG_UNIT (org_unit_no,org_unit_code,org_unit_name,location_code,area_code,telephone_no,org_level_code,office_name_code,rollup_region_no,rollup_region_code,rollup_dist_no,rollup_dist_code,effective_date,expiry_date,update_timestamp) VALUES
-	 (1904,'RKB','Kootenay-Boundary Natural Resource Region','081','250','4261767','R','KB',1904,'RKB',0,' ',TIMESTAMP'2014-06-28 08:20:45',TIMESTAMP'9999-12-31 00:00:00',TIMESTAMP'2014-06-28 08:20:45');
-
