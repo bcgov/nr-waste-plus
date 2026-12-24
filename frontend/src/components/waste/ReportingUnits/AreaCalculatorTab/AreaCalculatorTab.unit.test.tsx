@@ -4,7 +4,7 @@ import { describe, expect, it } from 'vitest';
 
 import AreaCalculatorTab, { buildAreaCalculatorModel } from './index';
 
-import type { AreaCalculatorModel } from './types';
+import type { AreaCalculatorModel, BlockAreaRow, RoadSectionRow } from './types';
 
 const emptyModel: AreaCalculatorModel = {
   blockRows: [],
@@ -16,6 +16,41 @@ const emptyModel: AreaCalculatorModel = {
   },
   mode: 'form',
 };
+
+/**
+ * Builds a complete block area row with every optional field empty.
+ *
+ * @param overrides - Row fields to replace.
+ * @returns A block area row.
+ */
+const makeBlockRow = (overrides: Partial<BlockAreaRow> = {}): BlockAreaRow => ({
+  id: 'row-1',
+  blockMarkSequenceNo: 1,
+  markLabel: '75/1AD',
+  source: 'MANUAL',
+  startingAreaHa: '',
+  netWasteAreaHa: '',
+  warnings: [],
+  ...overrides,
+});
+
+/**
+ * Builds a complete road section row with every field empty.
+ *
+ * @param overrides - Row fields to replace.
+ * @returns A road section row.
+ */
+const makeRoadSection = (overrides: Partial<RoadSectionRow> = {}): RoadSectionRow => ({
+  id: 'road-1',
+  roadName: '',
+  accountedForInStartingArea: '',
+  cuttingAuthorityMarkSequenceNo: '',
+  sectionStartM: '',
+  sectionEndM: '',
+  oneSidedOrTwoSided: '',
+  roadSurfaceStatus: '',
+  ...overrides,
+});
 
 describe('resolveAreaCalculatorMode (mode matrix)', () => {
   it.each([
@@ -428,5 +463,93 @@ describe('AreaCalculatorTab', () => {
         expect(totalText()).toBe('7');
       });
     });
+  });
+
+  describe('total', () => {
+    it('shows the server total on load, rounded to three decimals, always qualified as advisory', () => {
+      render(<AreaCalculatorTab model={{ ...emptyModel, totalNetWasteAreaHa: 1.234567 }} />);
+
+      expect(screen.getByTestId('card-item-content-area-calculator-total').textContent).toBe(
+        '1.235',
+      );
+      expect(screen.getByText('Advisory')).toBeTruthy();
+      expect(screen.getByText('Value is calculated and may change after save.')).toBeTruthy();
+    });
+
+    it('renders a dash when there is no total and zero as a real total', () => {
+      const { unmount } = render(<AreaCalculatorTab model={emptyModel} />);
+
+      expect(screen.getByTestId('card-item-content-area-calculator-total').textContent).toBe('-');
+      unmount();
+
+      render(<AreaCalculatorTab model={{ ...emptyModel, totalNetWasteAreaHa: 0 }} />);
+
+      expect(screen.getByTestId('card-item-content-area-calculator-total').textContent).toBe('0');
+    });
+
+    it('recomputes from the row net waste values after an edit and falls back to a dash for an invalid row', async () => {
+      const user = userEvent.setup();
+      render(
+        <AreaCalculatorTab
+          model={{
+            ...emptyModel,
+            blockRows: [
+              makeBlockRow({ id: 'row-1', netWasteAreaHa: '1.23' }),
+              makeBlockRow({ id: 'row-2', netWasteAreaHa: '2' }),
+            ],
+            totalNetWasteAreaHa: 99,
+          }}
+        />,
+      );
+
+      expect(screen.getByTestId('card-item-content-area-calculator-total').textContent).toBe('99');
+
+      const netWasteInputs = screen.getAllByRole('textbox', { name: 'Net waste area (ha)' });
+      await user.clear(netWasteInputs[1]);
+      await user.type(netWasteInputs[1], '0.5');
+
+      expect(screen.getByTestId('card-item-content-area-calculator-total').textContent).toBe(
+        '1.73',
+      );
+
+      // An empty row value is never coerced to 0: the total becomes unavailable.
+      await user.clear(netWasteInputs[1]);
+
+      expect(screen.getByTestId('card-item-content-area-calculator-total').textContent).toBe('-');
+    });
+  });
+
+  it('renders supplied rows read-only without any editing control or row action', () => {
+    render(
+      <AreaCalculatorTab
+        model={{
+          ...emptyModel,
+          mode: 'read-only',
+          blockRows: [
+            makeBlockRow({
+              startingAreaHa: '10',
+              startingAreaType: 'NET',
+              netWasteAreaHa: '9.5',
+            }),
+          ],
+          roadSections: [
+            makeRoadSection({
+              roadName: 'Main road',
+              sectionStartM: '0',
+              sectionEndM: '120',
+              roadSurfaceStatus: 'Present',
+            }),
+          ],
+          totalNetWasteAreaHa: 9.5,
+        }}
+      />,
+    );
+
+    expect(screen.getByText('Read only')).toBeTruthy();
+    expect(screen.getByText('Main road')).toBeTruthy();
+    expect(screen.queryByRole('textbox')).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Add road section' })).toBeNull();
+    expect(screen.queryByRole('button', { name: 'Delete' })).toBeNull();
+    expect(screen.getByTestId('card-item-content-area-calculator-total').textContent).toBe('9.5');
   });
 });

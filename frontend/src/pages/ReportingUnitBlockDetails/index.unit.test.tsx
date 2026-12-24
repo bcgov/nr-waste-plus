@@ -654,6 +654,47 @@ describe('ReportingUnitBlockDetailsPage', () => {
       expect(within(panel).getByText('Advisory')).toBeTruthy();
     });
 
+    it('shouldReseedTheAreaCalculator_whenTheRouteMovesToAnotherBlock', async () => {
+      const user = userEvent.setup();
+      mockBlockQuery({
+        data: {
+          ...defaultBlockData,
+          wasteAssessmentAreaSummary: {
+            primary: { timberMarkId: 'TM-PRIMARY', netWasteAreaHa: 1.5 },
+            totalNetWasteAreaHa: 99,
+          },
+        },
+      });
+      await renderPage();
+      await user.click(screen.getByRole('button', { name: 'Go to area calculator' }));
+
+      const startingArea = screen.getByRole('textbox', { name: 'Starting area from FTA (ha)' });
+      await user.type(startingArea, '5');
+      expect((startingArea as HTMLInputElement).value).toBe('5');
+
+      // Block 13 renders in the same page instance; the tab is keyed per block,
+      // so it remounts and reseeds from the new model instead of keeping the edit.
+      mockParams = { ruId: '468', blockId: '13' };
+      mockBlockQuery({
+        data: {
+          ...defaultBlockData,
+          id: 13,
+          wasteAssessmentAreaSummary: {
+            primary: { timberMarkId: 'TM-OTHER', netWasteAreaHa: 7 },
+            totalNetWasteAreaHa: 8,
+          },
+        },
+      });
+      await user.click(screen.getByRole('tab', { name: 'Attachments' }));
+      await user.click(screen.getByRole('tab', { name: 'Area calculator' }));
+
+      expect(
+        (screen.getByRole('textbox', { name: 'Starting area from FTA (ha)' }) as HTMLInputElement)
+          .value,
+      ).toBe('');
+      expect(screen.getByTestId('card-item-content-area-calculator-total').textContent).toBe('8');
+    });
+
     it('shouldRenderDash_whenARecomputedRowHasNoNetWasteValue', async () => {
       mockBlockQuery({
         data: {

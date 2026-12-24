@@ -393,6 +393,66 @@ test.describe('Reporting Unit Block Details', () => {
     expect(harvestRequests[0]).toContain('blockId=12');
   });
 
+  test('area calculator: assembles the tab, adds and deletes a road section, shows the advisory total', async ({
+    page,
+  }) => {
+    test.skip(
+      test.info().project.metadata.userType === 'bceid',
+      'This scenario is validated on IDIR to avoid BCeID role-rule redirects.',
+    );
+
+    await mockApiResponses(page, `reporting-units/${RU_ID}`, 200, 'application/json', {
+      ...reportingUnitPayload,
+    });
+    await mockApiResponses(
+      page,
+      `reporting-units/${RU_ID}/${BLOCK_ID}`,
+      200,
+      'application/json',
+      blockDetailsPayload,
+    );
+    await setupCodeMocks(page);
+    await page.goto(ROUTE_PATH);
+    await page.waitForLoadState('domcontentloaded');
+
+    // Enter the tab from the Waste assessment area summary card action.
+    const wasteAssessmentCard = page.getByRole('region', {
+      name: 'Waste assessment area summary',
+    });
+    await wasteAssessmentCard.getByRole('button', { name: 'Go to area calculator' }).click();
+    await expect(page.getByRole('tab', { name: 'Area calculator' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    const areaPanel = page.getByRole('tabpanel', { name: 'Area calculator' });
+    await expect(areaPanel).toBeVisible();
+
+    // Add a road row: the row count goes from none to one.
+    const roadNameInputs = areaPanel.getByRole('textbox', {
+      name: 'Road name for section of road assessed',
+    });
+    await expect(roadNameInputs).toHaveCount(0);
+    await expect(areaPanel.getByText('0 of 0 items')).toBeVisible();
+
+    await areaPanel.getByRole('button', { name: 'Add road section' }).click();
+    await expect(roadNameInputs).toHaveCount(1);
+    await expect(areaPanel.getByText('1–1 of 1 items')).toBeVisible();
+
+    // Delete it: the row count goes back to none.
+    await areaPanel.getByRole('button', { name: 'Delete' }).click();
+    await expect(roadNameInputs).toHaveCount(0);
+    await expect(areaPanel.getByText('0 of 0 items')).toBeVisible();
+    await expect(areaPanel.getByText('No road sections yet.')).toBeVisible();
+
+    // The total stays the server total (road rows do not change block rows) and
+    // is always qualified as advisory.
+    await expect(areaPanel.getByText('Advisory')).toBeVisible();
+    await expect(areaPanel.getByTestId('card-item-content-area-calculator-total')).toHaveText(
+      '1.23',
+    );
+  });
+
   test('fetches and exposes district average criteria code options on block details', async ({
     page,
   }) => {

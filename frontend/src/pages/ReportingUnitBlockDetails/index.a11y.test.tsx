@@ -145,4 +145,107 @@ test.describe('<ReportingUnitBlockDetailsPage />', () => {
     await expect(page.getByRole('combobox', { name: /Harvest method for/ })).toHaveCount(0);
     await runA11yAudit(page, undefined);
   });
+
+  /* eslint-disable testing-library/prefer-screen-queries -- Playwright specs query `page`, not a Testing Library render result; the rule misfires here exactly as it does in the e2e specs, where eslint.config.js disables it. */
+  test('audits the area calculator tab', async ({ page }) => {
+    await mockApiResponses(page, `reporting-units/${RU_ID}/${BLOCK_ID}`, 200, 'application/json', {
+      ...richBlockDetailsPayload,
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await injectAxe(page);
+
+    await page.getByRole('button', { name: 'Go to area calculator' }).click();
+
+    await expect(page.getByRole('tab', { name: 'Area calculator' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+    await expect(page.getByRole('heading', { level: 2, name: 'Area calculator' })).toBeVisible();
+    await runA11yAudit(page, undefined);
+  });
+
+  test('supports a keyboard-only path through the area calculator road table', async ({ page }) => {
+    // Enter on the summary-card action selects the tab without a pointer.
+    await page.getByRole('button', { name: 'Go to area calculator' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('tab', { name: 'Area calculator' })).toHaveAttribute(
+      'aria-selected',
+      'true',
+    );
+
+    const roadName = page.getByRole('textbox', {
+      name: 'Road name for section of road assessed',
+    });
+    await expect(roadName).toHaveCount(0);
+
+    // Enter on the add control appends a row and moves focus into it.
+    await page.getByRole('button', { name: 'Add road section' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(roadName).toHaveCount(1);
+    await expect(roadName).toBeFocused();
+
+    // Tab walks every enabled control in the row in DOM order, so a control that
+    // becomes unreachable by keyboard fails this journey instead of being skipped
+    // over by a direct focus() call.
+    await page.keyboard.press('Tab');
+    await expect(
+      page.getByRole('combobox', { name: 'Is it accounted for in starting area?' }),
+    ).toBeFocused();
+
+    // The cutting-authority select renders disabled in this fixture, so Tab
+    // skips it by design; assert that rather than expecting focus, so a change
+    // to either state is visible here.
+    await expect(
+      page.getByRole('combobox', { name: 'Cutting authority is it located in' }),
+    ).toBeDisabled();
+
+    await page.keyboard.press('Tab');
+    await expect(
+      page.getByRole('textbox', { name: 'Section starts from road station (m)' }),
+    ).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await expect(
+      page.getByRole('textbox', { name: 'Section ends at road station (m)' }),
+    ).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('combobox', { name: 'One-sided or two-sided?' })).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('combobox', { name: 'Road surface status' })).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Edit' })).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Replicate' })).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Delete' })).toBeFocused();
+
+    // Enter on the focused delete action removes the row again.
+    await page.keyboard.press('Enter');
+    await expect(roadName).toHaveCount(0);
+    await expect(page.getByText('No road sections yet.')).toBeVisible();
+
+    await runA11yAudit(page, undefined);
+  });
+
+  test('audits the read-only area calculator for a submitted block', async ({ page }) => {
+    await mockApiResponses(page, `reporting-units/${RU_ID}/${BLOCK_ID}`, 200, 'application/json', {
+      ...richBlockDetailsPayload,
+      state: 'SUBMITTED',
+    });
+    await page.reload({ waitUntil: 'networkidle' });
+    await injectAxe(page);
+
+    await page.getByRole('button', { name: 'Go to area calculator' }).click();
+
+    const areaPanel = page.getByRole('tabpanel', { name: 'Area calculator' });
+    await expect(areaPanel.getByText('Read only')).toBeVisible();
+    await expect(areaPanel.getByRole('button', { name: 'Add road section' })).toHaveCount(0);
+    await runA11yAudit(page, undefined);
+  });
+  /* eslint-enable testing-library/prefer-screen-queries */
 });
