@@ -108,9 +108,10 @@ jobs:
           CI: "true"
           PW_MIN_LOAD_INTERVAL_MS: "1000"
           # Playwright's failed-test page snapshot includes the aria text of the
-          # IdP form, which can contain the IDIR username. Suppress the snapshot
-          # (PLAYWRIGHT_NO_COPY_PROMPT) and the HTML reporter's Copy prompt
-          # (PLAYWRIGHT_HTML_NO_COPY_PROMPT). Trace/video are already off.
+          # IdP form, which can contain the IDIR username. PLAYWRIGHT_NO_COPY_PROMPT
+          # skips capturing that snapshot; PLAYWRIGHT_HTML_NO_COPY_PROMPT only hides
+          # the HTML report's Copy button and does NOT stop error-context.md being
+          # written whenever a failed test reports an error. Trace/video are off.
           PLAYWRIGHT_NO_COPY_PROMPT: "1"
           PLAYWRIGHT_HTML_NO_COPY_PROMPT: "1"
           idir_username: ${{ secrets.IDIR_CSS_USERNAME }}
@@ -131,6 +132,13 @@ jobs:
       - name: Scan artifacts for leaked secrets
         if: always()
         working-directory: e2e
+        # Keep "shipped" in sync with the paths in "Upload Playwright artifacts".
+        # A credential value fails the job wherever it is found: a secret that
+        # reached disk is a secret even if nothing uploads it. A JWT-shaped string
+        # only fails when it sits inside something reviewers can download. In
+        # non-uploaded output it is a warning, because Playwright writes an
+        # error-context.md for every failed attempt and a real IdP URL recorded
+        # there is not an exposure. Both passes list file names, never contents.
         env:
           SCAN_IDIR_USERNAME: ${{ secrets.IDIR_CSS_USERNAME }}
           SCAN_IDIR_PASSWORD: ${{ secrets.IDIR_CSS_PASSWORD }}
@@ -140,22 +148,37 @@ jobs:
         run: |
           set -euo pipefail
 
-          dirs=(playwright-report test-results reports)
+          shipped=(playwright-report reports/playwright/timeline.html reports/playwright/junit.xml)
+          unshipped=(test-results reports)
+          # Two segments: a bare "eyJ…" prefix also matches base64 prose and the
+          # mock-realm markers this repo generates on purpose.
+          jwt='eyJ[A-Za-z0-9_-]{10,}\.[A-Za-z0-9_-]{5,}\.'
           leaked=0
 
           # Values stay in shell variables; only the variable name is echoed.
           for name in SCAN_IDIR_USERNAME SCAN_IDIR_PASSWORD SCAN_IDIR_TOTP_SECRET SCAN_BCEID_USERNAME SCAN_BCEID_PASSWORD; do
             value="${!name:-}"
             [ -n "$value" ] || continue
-            if grep -rFq -- "$value" "${dirs[@]}" 2>/dev/null; then
+            hits=$(grep -rlF -- "$value" "${shipped[@]}" "${unshipped[@]}" 2>/dev/null || true)
+            if [ -n "$hits" ]; then
               echo "::error::A credential value (${name}) was found in the test artifacts."
+              printf '%s\n' "$hits" | sed -n '1,20p'
               leaked=1
             fi
           done
 
-          if grep -rEq -- 'eyJ[A-Za-z0-9_-]{10,}\.' "${dirs[@]}" 2>/dev/null; then
-            echo "::error::A JWT-shaped token was found in the test artifacts."
+          hits=$(grep -rlE -- "$jwt" "${shipped[@]}" 2>/dev/null || true)
+          if [ -n "$hits" ]; then
+            echo "::error::A JWT-shaped token was found in uploaded artifacts."
+            printf '%s\n' "$hits" | sed -n '1,20p'
             leaked=1
+          fi
+
+          hits=$(grep -rlE -- "$jwt" "${unshipped[@]}" 2>/dev/null \
+            | grep -vE '^reports/playwright/(timeline\.html|junit\.xml)$' || true)
+          if [ -n "$hits" ]; then
+            echo "::warning::A JWT-shaped token was found in output that is not uploaded."
+            printf '%s\n' "$hits" | sed -n '1,20p'
           fi
 
           if [ "$leaked" -ne 0 ]; then
