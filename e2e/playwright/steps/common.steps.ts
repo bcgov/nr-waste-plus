@@ -87,18 +87,19 @@ Given(
 
 /**
  * A rejected route.fetch renders as an error whose call log lists the outgoing
- * request headers, and that log is written into error-context.md, which the HTML
- * reporter copies into the uploaded report. Those headers are session material,
- * so rethrow with only the reason line and the URL.
+ * request headers. Reports serialize that error and its cause, so a raw rethrow
+ * puts session material into the uploaded HTML, JUnit and JSON output. Keep only
+ * the reason line and the URL, and scrub the original before it travels as cause.
  */
 async function fetchRoutedRequest(route: Route): Promise<APIResponse> {
   try {
     return await route.fetch();
   } catch (error) {
     const reason = String((error as Error)?.message ?? error).split("\n", 1)[0];
-    // Only the first line is kept: the full message carries a call log with the
-    // request headers. The original stays reachable as `cause` for the runner,
-    // which does not render it into error-context.md.
+    if (error instanceof Error) {
+      error.message = reason;
+      error.stack = `Error: ${reason}`;
+    }
     throw new Error(`route.fetch failed for ${route.request().url()}: ${reason}`, {
       cause: error,
     });
