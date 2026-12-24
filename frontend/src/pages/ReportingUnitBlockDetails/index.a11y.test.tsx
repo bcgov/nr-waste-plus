@@ -173,61 +173,22 @@ test.describe('<ReportingUnitBlockDetailsPage />', () => {
       'true',
     );
 
-    const roadName = page.getByRole('textbox', {
-      name: 'Road name for section of road assessed',
-    });
-    await expect(roadName).toHaveCount(0);
-
-    // Enter on the add control appends a row and moves focus into it.
-    await page.getByRole('button', { name: 'Add' }).focus();
-    await page.keyboard.press('Enter');
-    await expect(roadName).toHaveCount(1);
-    await expect(roadName).toBeFocused();
-
-    // Tab walks every enabled control in the row in DOM order, so a control that
-    // becomes unreachable by keyboard fails this journey instead of being skipped
-    // over by a direct focus() call.
-    await page.keyboard.press('Tab');
+    // The road card is display-only after the #1628 redesign, so there is no
+    // add control and no editable row to tab through. What still has to hold is
+    // that the panel is reachable and correct without a pointer, and that the
+    // rendered table is audited rather than skipped.
+    const roadCard = page.getByRole('region', { name: 'Road area details' });
     await expect(
-      page.getByRole('combobox', { name: 'Is it accounted for in starting area?' }),
-    ).toBeFocused();
-
-    // The cutting-authority select renders disabled in this fixture, so Tab
-    // skips it by design; assert that rather than expecting focus, so a change
-    // to either state is visible here.
+      roadCard.getByRole('heading', { level: 2, name: 'Road area details' }),
+    ).toBeVisible();
+    await expect(roadCard.getByRole('button', { name: 'Add' })).toHaveCount(0);
+    await expect(roadCard.getByRole('button', { name: 'Delete' })).toHaveCount(0);
     await expect(
-      page.getByRole('combobox', { name: 'Cutting authority is it located in' }),
-    ).toBeDisabled();
+      roadCard.getByRole('textbox', { name: 'Road name for section of road assessed' }),
+    ).toHaveCount(0);
 
-    await page.keyboard.press('Tab');
-    await expect(
-      page.getByRole('textbox', { name: 'Section starts from road station (m)' }),
-    ).toBeFocused();
-
-    await page.keyboard.press('Tab');
-    await expect(
-      page.getByRole('textbox', { name: 'Section ends at road station (m)' }),
-    ).toBeFocused();
-
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('combobox', { name: 'One-sided or two-sided?' })).toBeFocused();
-
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('combobox', { name: 'Road surface status' })).toBeFocused();
-
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Edit' })).toBeFocused();
-
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Replicate' })).toBeFocused();
-
-    await page.keyboard.press('Tab');
-    await expect(page.getByRole('button', { name: 'Delete' })).toBeFocused();
-
-    // Enter on the focused delete action removes the row again.
-    await page.keyboard.press('Enter');
-    await expect(roadName).toHaveCount(0);
-    await expect(page.getByText('No road sections yet.')).toBeVisible();
+    // Width values render as read-only fields, so they must still be labelled.
+    await expect(roadCard.getByText('Average built road surface width (m)')).toBeVisible();
 
     await runA11yAudit(page, undefined);
   });
