@@ -38,7 +38,7 @@ test("textPattern treats regex metacharacters as literal text", () => {
   );
 });
 
-test("textPattern stays case-sensitive to match Cypress cy.contains", () => {
+test("textPattern stays case-sensitive for substring matching", () => {
   const pattern = textPattern("Waste Plus");
 
   assert.equal(pattern.test("Waste Plus"), true);

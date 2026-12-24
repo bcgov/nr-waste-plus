@@ -37,7 +37,7 @@ Then(
 /**
  * The grade selects the submission-details twin: COASTAL/coast resolves to the
  * coast variant, everything else to the interior variant. Values mirror the
- * frontend's reportingUnitPayload fixture, as in the Cypress stub.
+ * frontend's reportingUnitPayload fixture.
  */
 Given(
   "the reporting unit API for {string} returns the {string} district average unit",
@@ -88,9 +88,8 @@ Given(
 /**
  * A rejected route.fetch renders as an error whose call log lists the outgoing
  * request headers, and that log is written into error-context.md, which the HTML
- * reporter copies into the uploaded report. On a deployed run those headers carry
- * the live bearer token and the IdP SMSESSION cookie, so rethrow with only the
- * reason line and the URL.
+ * reporter copies into the uploaded report. Those headers are session material,
+ * so rethrow with only the reason line and the URL.
  */
 async function fetchRoutedRequest(route: Route): Promise<APIResponse> {
   try {
@@ -106,14 +105,14 @@ async function fetchRoutedRequest(route: Route): Promise<APIResponse> {
   }
 }
 
-/** Mutates the real response instead of replacing it, as Cypress' continue did. */
+/** Mutates the real response instead of replacing it with a stub. */
 Given(
   "the reporting unit API for {string} returns no grade",
   async ({ page }, reportingUnitId: string) => {
     await page.route(`**/api/reporting-units/${reportingUnitId}`, async (route) => {
       const response = await fetchRoutedRequest(route);
-      // Cypress left non-object response bodies untouched; do the same when the
-      // backend answers with an error page or an empty body.
+      // Leave non-object response bodies untouched, so an error page or an
+      // empty body from the backend passes through unchanged.
       if (!(response.headers()["content-type"] ?? "").includes("application/json")) {
         await route.fulfill({ response });
         return;

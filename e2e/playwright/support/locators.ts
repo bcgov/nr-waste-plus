@@ -6,7 +6,7 @@ import { exactTextPattern, textPattern } from "./text.ts";
  * Icon-only Carbon controls can compute an empty accessible name when the
  * tooltip supplies the name through `aria-labelledby` (Carbon's `label`
  * prop) or the description through `aria-describedby` (Carbon's `description`
- * prop). Cypress traced those back through the tooltip's id.
+ * prop). Trace those back through the tooltip's id.
  *
  * @returns The control the tooltip describes, or `null` while no tooltip
  *   matches.
@@ -34,10 +34,13 @@ async function tooltipLabelledControl(
 }
 
 /**
- * Cypress `findButton` resolves selectors in a fixed order (data-testid,
- * aria-label, button text, submit value, link, tooltip). Playwright's `.or()`
- * merges matches and then picks DOM order, so an ordered `count()` probe is
- * used here to preserve that precedence.
+ * Button lookup probes in this order: data-testid, exact button name, exact
+ * link name, submit input value, substring button name, substring link name,
+ * then the tooltip trigger fallback below. An exact name outranks a substring
+ * match, so an exactly labelled link wins over a partly matching button.
+ * Accessible names come from `getByRole`, which folds in `aria-label`, so
+ * there is no separate attribute probe. Playwright's `.or()` merges matches and
+ * then picks DOM order, so an ordered `count()` probe preserves this precedence.
  */
 export async function button(page: Page, name: string): Promise<Locator> {
   const candidates: ReadonlyArray<{ reason: string; locator: Locator }> = [
@@ -55,8 +58,8 @@ export async function button(page: Page, name: string): Promise<Locator> {
       locator: page.locator(`input[type="submit"][value=${JSON.stringify(name)}]`),
     },
     {
-      // Cypress `button:contains(name)` is case-sensitive substring; the regex
-      // form keeps that behaviour (a string name would be case-insensitive).
+      // The step text is a case-sensitive substring match, so the regex form
+      // keeps that behaviour (a string name would be case-insensitive).
       reason: "button name (substring)",
       locator: page.getByRole("button", { name: textPattern(name) }),
     },
@@ -66,10 +69,10 @@ export async function button(page: Page, name: string): Promise<Locator> {
     },
   ];
 
-  // Cypress bounded the whole lookup — the tooltip fallback included — in one
-  // `cy.get().should()` up to 20 s. The header mounts only after the lazy
-  // route chunk resolves, so the probe must wait for any candidate, tooltip
-  // included, before deciding that the name is absent.
+  // The whole lookup, tooltip fallback included, fits one bounded 20 s poll.
+  // The header mounts only after the lazy route chunk resolves, so the probe
+  // must wait for any candidate, tooltip included, before deciding that the
+  // name is absent.
   await expect
     .poll(
       async () => {
@@ -94,8 +97,8 @@ export async function button(page: Page, name: string): Promise<Locator> {
 
 /**
  * Anchor-only counterpart of `button()`: a link assertion must not silently
- * inspect a same-labelled button (Cypress's `cy.contains('a', name)` only ever
- * matched anchors). Mirrors `button()`'s exact-then-substring precedence and
+ * inspect a same-labelled button, because the old anchor lookup matched only
+ * anchors. Mirrors `button()`'s exact-then-substring precedence and
  * its bounded poll for late-mounted headers.
  */
 export async function link(page: Page, name: string): Promise<Locator> {
@@ -130,7 +133,7 @@ export async function clickButton(page: Page, name: string): Promise<void> {
 /**
  * The main search field is pinned to its id: Carbon's `<Search label>` does not
  * expose a conventional `<label for>`, and the generic label walk raced the
- * debounce in Cypress.
+ * debounce.
  */
 export function inputByLabel(page: Page, label: string): Locator {
   if (label === "Search") {

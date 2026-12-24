@@ -35,7 +35,7 @@ export const UiuxEventSchema = z.object({
   event: z.enum(["check", "violation"]),
   type: z.string(),
   taxonomy: z.string(),
-  // `critical` is kept for contrast/color violations by the Cypress mapping.
+  // `critical` is kept for contrast/color violations by the severity mapping.
   severity: z.enum(["info", "minor", "major", "critical"]).optional(),
   property: z.string(),
   expected: z.string().nullable(),

@@ -1,6 +1,6 @@
 import type { Page } from "@playwright/test";
 
-/** Pure helpers are mirrored from the frozen Cypress lighthouse helpers. */
+/** Pure helpers reproduce the frozen quality-gate mapping. */
 
 export type LighthouseFormFactor = "mobile" | "desktop";
 
@@ -28,7 +28,7 @@ export interface LighthouseReport {
   metrics: Record<string, number | null>;
 }
 
-/** Mirrors normalizePath in cypress.config.ts: hash routing wins over pathname. */
+/** Hash routing wins over pathname when the display path is normalized. */
 export function normalizePath(url: string): string {
   try {
     const parsed = new URL(url);
