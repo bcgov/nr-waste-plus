@@ -24,11 +24,11 @@ $rublock-explanation-inline-size: 45.6875rem;
   }
 
   &__progress {
-    &::before {
+    // Rendered as a real heading element, not CSS `content`, so assistive
+    // tech and text search can reach it.
+    .rublock-column__progress-title {
       @include type.type-style('heading-03');
-      content: 'Submission progress';
-      display: block;
-      margin-bottom: $spacing-07;
+      margin: 0 0 $spacing-07;
     }
 
     .cds--progress {

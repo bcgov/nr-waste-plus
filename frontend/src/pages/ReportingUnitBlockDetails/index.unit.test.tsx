@@ -71,6 +71,7 @@ const defaultBlockData = {
   licenseNumber: 'A00123',
   cuttingPermit: '75',
   timberMark: '75/1AD',
+  secondaryTimberMarks: [{ mark: 'RT0001' }],
   updatedAt: '2026-01-15T10:30:00Z',
 };
 
@@ -125,6 +126,21 @@ async function renderPage() {
     await Promise.resolve();
   });
   return result;
+}
+
+/**
+ * Finds the page's inline notification alert.
+ *
+ * Carbon `TextInput` mounts an empty `role="alert"` live region for every
+ * rendered field, so the notification is identified by its text rather than by
+ * the number of alerts on the page.
+ *
+ * @param text - Substring the notification must contain.
+ * @returns The matching alert, or `undefined` when none carries the text.
+ */
+async function findNotificationAlert(text: string) {
+  const alerts = await screen.findAllByRole('alert');
+  return alerts.find((alert) => alert.textContent?.includes(text));
 }
 
 // ── Tests ──────────────────────────────────────────────────────────────────────
@@ -203,6 +219,7 @@ describe('ReportingUnitBlockDetailsPage', () => {
       expect(screen.getByTestId('card-item-content-licence-no.').textContent).toBe('A00123');
       expect(screen.getByTestId('card-item-content-cutting-permit').textContent).toBe('75');
       expect(screen.getByTestId('card-item-content-timber-mark').textContent).toBe('75/1AD');
+      expect(screen.getByTestId('card-item-content-secondary-mark').textContent).toBe('RT0001');
       expect(screen.getByTestId('card-item-content-survey-date').textContent).toBe('-');
       expect(screen.getByTestId('card-item-content-fta-status').textContent).toBe('-');
       expect(screen.getByTestId('card-item-content-last-updated').textContent).toBe(
@@ -280,8 +297,7 @@ describe('ReportingUnitBlockDetailsPage', () => {
         });
       });
 
-      const alert = await screen.findByRole('alert');
-      expect(alert.textContent).toContain('The reporting unit could not be loaded.');
+      expect(await findNotificationAlert('The reporting unit could not be loaded.')).toBeTruthy();
     });
 
     it('shouldNotOfferRetry_whenOnlyTheRuQueryFails', async () => {
@@ -316,16 +332,14 @@ describe('ReportingUnitBlockDetailsPage', () => {
         });
       });
 
-      const alertWhileLoading = screen.getByRole('alert');
-      expect(alertWhileLoading.textContent).toContain('Internal Server Error');
+      expect(await findNotificationAlert('Internal Server Error')).toBeTruthy();
 
       reactAct(() => {
         mockBlockQuery({ data: defaultBlockData });
         forceRerender();
       });
 
-      const alertAfterLoad = screen.getByRole('alert');
-      expect(alertAfterLoad.textContent).toContain('Internal Server Error');
+      expect(await findNotificationAlert('Internal Server Error')).toBeTruthy();
     });
   });
 
@@ -418,6 +432,14 @@ describe('ReportingUnitBlockDetailsPage', () => {
       expect(screen.getByText('Step 1')).toBeTruthy();
       expect(screen.getByText('Step 2')).toBeTruthy();
       expect(screen.getByText('Step 3')).toBeTruthy();
+    });
+
+    it('shouldRenderSubmissionProgressLabelAsARealHeading', async () => {
+      await renderPage();
+
+      // The label is markup, not CSS `content`, so assistive technology and
+      // text search can reach it.
+      expect(screen.getByRole('heading', { level: 2, name: 'Submission progress' })).toBeTruthy();
     });
 
     it('shouldRenderTabsWithBlockDetailsSelectedByDefault', async () => {

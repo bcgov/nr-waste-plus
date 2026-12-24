@@ -269,6 +269,7 @@ const ReportingUnitBlockDetailsPage: FC = () => {
       </Column>
       {notification}
       <Column lg={16} md={8} sm={4} className="rublock-column__progress">
+        <h2 className="rublock-column__progress-title">Submission progress</h2>
         {/* `isLoading` is always false past the early return above, so the
             progress section keys off the active fetch/refetch state instead. */}
         {isRuFetching && <ProgressIndicatorSkeleton />}
