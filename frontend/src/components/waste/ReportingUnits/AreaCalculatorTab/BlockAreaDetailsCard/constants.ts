@@ -15,6 +15,22 @@ export const FTA_NO_DATA_MESSAGE =
 export const FTA_PREFILL_DESCRIPTION =
   'Starting area was prefilled from FTA. Editing it makes the value manual.';
 
+/**
+ * Visible label of the starting-area combo box (Figma node 149:35489). It names
+ * the whole field, so neither control inside the combo repeats it visibly.
+ */
+export const STARTING_AREA_LABEL = 'Starting area from FTA (ha)';
+
+/**
+ * Accessible name of the combo's Net/Gross selector. The design gives it no
+ * visible label (node 149:35491 is the combo's left half), so the label is
+ * visually hidden and only carries the control's accessible name.
+ */
+export const STARTING_AREA_BASIS_LABEL = 'Starting area basis';
+
+/** Label of the block's primary mark, which sits in the card's summary row. */
+export const PRIMARY_MARK_LABEL = 'Primary mark';
+
 /** Maximum number of decimals accepted by an area input. */
 export const MAX_AREA_DECIMALS = 3;
 
@@ -24,29 +40,38 @@ export const MIN_AREA_HA = 0.01;
 /** Non-negative decimal text: no sign, no exponent. */
 export const AREA_VALUE_PATTERN = /^\d+(?:\.\d+)?$/;
 
-/** Editable area fields rendered in the card's mark rows. */
-export type AreaFieldKey =
-  | 'netWasteAreaHa'
-  | 'totalReserveAndRetentionAreaHa'
-  | 'totalNpAreaHa'
-  | 'additionalAreasWithWastePresentHa';
+/**
+ * Editable block-level area fields, rendered as the card's third row.
+ *
+ * Figma node `161:26463` shows exactly these three, and they are the only
+ * controls in the card carrying the `Input text` placeholder - every other
+ * field in the frame displays a populated value.
+ */
+export type BlockAreaFieldKey =
+  'totalReserveAndRetentionAreaHa' | 'totalNpAreaHa' | 'additionalAreasWithWastePresentHa';
 
-/** One editable area field and its captured design label. */
-export type AreaField = {
-  readonly key: AreaFieldKey;
+/** One editable block-level area field and its captured design label. */
+export type BlockAreaField = {
+  readonly key: BlockAreaFieldKey;
   readonly label: string;
 };
 
-/**
- * Editable area fields in captured design order.
- *
- * The Figma stage-8 "third" numeric input is the value inside the
- * `Starting area from FTA (ha)` combo (node 174:35360, showLabel=false), not a
- * separate unlabelled field.
- */
-export const AREA_FIELDS: readonly AreaField[] = [
-  { key: 'netWasteAreaHa', label: 'Net waste area (ha)' },
+/** Block-level area fields in captured design order (node `161:26463`). */
+export const BLOCK_AREA_FIELDS: readonly BlockAreaField[] = [
   { key: 'totalReserveAndRetentionAreaHa', label: 'Total reserve and retention areas (ha)' },
   { key: 'totalNpAreaHa', label: 'Total NP areas (excluding road NP areas) (ha)' },
   { key: 'additionalAreasWithWastePresentHa', label: 'Additional areas with waste present (ha)' },
 ];
+
+/**
+ * Label of the road permit's timber mark, read-only in the card's second row
+ * (Figma node `161:26779`).
+ */
+export const ROAD_PERMIT_MARK_LABEL = 'Road permit timber mark';
+
+/**
+ * Label of the net waste area shown beside the road permit mark, read-only
+ * (Figma node `174:35593`). The frame gives it no input affordance: the value
+ * belongs to the mark, not to this card.
+ */
+export const NET_WASTE_AREA_LABEL = 'Net waste area (ha)';

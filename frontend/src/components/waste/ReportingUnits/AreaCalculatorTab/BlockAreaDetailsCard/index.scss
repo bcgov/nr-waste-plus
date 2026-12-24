@@ -42,15 +42,50 @@
   // the grids carry no column template of their own. The start gutter is
   // neutralised like the first-tab editable grids so the first field lines up
   // with the card's content edge; wrapped rows use the Grid's `withRowGap`.
-  &__starting-area-grid,
-  &__fields-grid {
+  &__summary-grid,
+  &__road-permit-grid,
+  &__block-area-grid {
     --cds-grid-gutter-start: 0;
   }
 
-  &__mark-row {
+  // Figma 149:35487: the Net/Gross selector is the left half of the starting-area
+  // field, so one label sits above both controls instead of each carrying its own.
+  &__combo {
     display: flex;
     flex-direction: column;
-    gap: $spacing-05;
+    gap: $spacing-02;
+  }
+
+  &__combo-label {
+    @include type.type-style('label-01');
+    color: var(--cds-text-primary);
+  }
+
+  &__combo-row {
+    display: flex;
+    align-items: flex-start;
+    gap: $spacing-01;
+    max-width: 15rem;
+  }
+
+  // The design pins the selector at 88px, but Carbon reserves 2rem of trailing
+  // inline padding for the chevron on top of 1rem leading, so 88px truncates
+  // "Gross". Size it to its longest option with a floor, and let the value take
+  // the rest of the field.
+  &__combo-row .cds--select {
+    flex: 0 0 max-content;
+    min-inline-size: 6rem;
+  }
+
+  &__combo-row .cds--text-input-wrapper {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  // The read-only combo cells are named by the group label, so `ReadonlyInput`'s
+  // own emptied label row must not reserve that height a second time.
+  &__combo-row .card-item-label {
+    min-block-size: 0;
   }
 
   &__prefill {

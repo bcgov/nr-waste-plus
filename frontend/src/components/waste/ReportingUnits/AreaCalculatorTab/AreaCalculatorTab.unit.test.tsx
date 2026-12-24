@@ -1,10 +1,33 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
+import { type ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
+
+import { PreferenceProvider } from '@/context/preference/PreferenceProvider';
 
 import AreaCalculatorTab, { buildAreaCalculatorModel } from './index';
 
 import type { AreaCalculatorModel, BlockAreaRow, RoadSectionRow } from './types';
+
+/**
+ * Renders the tab inside the providers the road sections table needs.
+ *
+ * `TableResource` reads the saved column set through `usePreference`, so the tab
+ * cannot mount without `PreferenceProvider`, which itself issues a query.
+ *
+ * @param ui - The tab element.
+ * @returns The Testing Library render result.
+ */
+const renderTab = (ui: ReactElement) => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <PreferenceProvider>{ui}</PreferenceProvider>
+    </QueryClientProvider>,
+  );
+};
 
 const emptyModel: AreaCalculatorModel = {
   blockRows: [],
@@ -115,6 +138,9 @@ describe('buildAreaCalculatorModel (block details adapter)', () => {
       isLegacy: false,
       wasteAssessmentAreaSummary: {
         primary: { timberMarkId: undefined, netWasteAreaHa: undefined },
+        // Required by the parsed DTO: `secondary` carries `.default([])`, so
+        // `z.infer` resolves it as always present.
+        secondary: [],
       },
     });
 
@@ -143,29 +169,31 @@ describe('buildAreaCalculatorModel (block details adapter)', () => {
 
 describe('AreaCalculatorTab', () => {
   it('renders an empty model without crashing', () => {
-    render(<AreaCalculatorTab model={emptyModel} />);
+    renderTab(<AreaCalculatorTab model={emptyModel} />);
 
     // Row 8: no duplicate tab h2/mode tag; card titles render inside cards.
     expect(screen.queryByRole('heading', { level: 2, name: 'Area calculator' })).toBeNull();
     expect(screen.getByText('No block area rows yet.')).toBeTruthy();
     expect(screen.getByRole('heading', { level: 2, name: 'Road area details' })).toBeTruthy();
-    expect(screen.getByRole('table', { name: 'Road lengths and areas' })).toBeTruthy();
-    expect(screen.getByText('No road sections yet.')).toBeTruthy();
-    expect(screen.getByText('0 of 0 items')).toBeTruthy();
-    // Form mode renders the three road widths as editable inputs.
+    expect(screen.getByRole('heading', { name: 'Road lengths and areas' })).toBeTruthy();
+    // TableResource short-circuits to its empty section when there are no rows,
+    // so no table element is rendered at all.
+    expect(screen.getByText('No results')).toBeTruthy();
+    // Form mode renders the three road widths as read-only values: the frame
+    // gives the table no width column, so nothing here accepts width input.
     expect(
-      screen.getByRole('textbox', { name: 'Average built road surface width (m)' }),
+      screen.getByTestId('card-item-content-road-width-averagebuiltroadsurfacewidthm'),
     ).toBeTruthy();
-    expect(screen.getByRole('textbox', { name: 'Total external road RoW width (m)' })).toBeTruthy();
     expect(
-      screen.getByRole('textbox', {
-        name: 'Total internal road permit or other timbermark RoW width (m)',
-      }),
+      screen.getByTestId('card-item-content-road-width-totalexternalroadrowwidthm'),
+    ).toBeTruthy();
+    expect(
+      screen.getByTestId('card-item-content-road-width-totalinternalroadpermitrowwidthm'),
     ).toBeTruthy();
   });
 
   it('shows read-only values without editable controls in read-only mode', () => {
-    render(<AreaCalculatorTab model={{ ...emptyModel, mode: 'read-only' }} />);
+    renderTab(<AreaCalculatorTab model={{ ...emptyModel, mode: 'read-only' }} />);
 
     expect(screen.queryByText('Editable')).toBeNull();
     expect(screen.queryByRole('textbox')).toBeNull();
@@ -173,7 +201,7 @@ describe('AreaCalculatorTab', () => {
   });
 
   it('renders supplied rows through the block area details card, road table and widths', () => {
-    render(
+    renderTab(
       <AreaCalculatorTab
         model={{
           blockRows: [
@@ -184,6 +212,7 @@ describe('AreaCalculatorTab', () => {
               source: 'MANUAL',
               startingAreaHa: '10',
               areaHa: '9.5',
+              roadPermitMark: 'RT0001',
               netWasteAreaHa: '9.5',
               warnings: ['Check area'],
             },
@@ -231,7 +260,7 @@ describe('AreaCalculatorTab', () => {
 
   it('keeps block area edits in local rows state seeded from the model', async () => {
     const user = userEvent.setup();
-    render(
+    renderTab(
       <AreaCalculatorTab
         model={{
           ...emptyModel,
@@ -255,24 +284,25 @@ describe('AreaCalculatorTab', () => {
     expect((input as HTMLInputElement).value).toBe('3.5');
   });
 
-  it('keeps road section and width edits in local state seeded from the model', async () => {
-    const user = userEvent.setup();
-    render(<AreaCalculatorTab model={emptyModel} />);
+  it('renders the road table and widths display-only', () => {
+    renderTab(<AreaCalculatorTab model={emptyModel} />);
 
-    await user.click(screen.getByRole('button', { name: 'Add' }));
-    const roadName = screen.getByRole('textbox', {
-      name: 'Road name for section of road assessed',
-    });
-    await user.type(roadName, 'Main');
-    expect((roadName as HTMLInputElement).value).toBe('Main');
+    // Road marks come from the first tab, so this pass has no add control and no
+    // cell inputs. Widths are display values, so an empty one is the placeholder.
+    expect(screen.queryByRole('button', { name: 'Add' })).toBeNull();
+    expect(
+      screen.queryByRole('textbox', { name: 'Road name for section of road assessed' }),
+    ).toBeNull();
 
-    const width = screen.getByRole('textbox', { name: 'Average built road surface width (m)' });
-    await user.type(width, '4.5');
-    expect((width as HTMLInputElement).value).toBe('4.5');
+    const width = screen.getByTestId('card-item-content-road-width-averagebuiltroadsurfacewidthm');
+    expect(width.textContent).toBe('--');
+    expect(
+      screen.queryByRole('textbox', { name: 'Average built road surface width (m)' }),
+    ).toBeNull();
   });
 
-  it('offers the block marks as cutting authority options', () => {
-    render(
+  it('mapsTheCuttingAuthorityValueToTheBlockMarkLabel', () => {
+    renderTab(
       <AreaCalculatorTab
         model={{
           ...emptyModel,
@@ -289,9 +319,9 @@ describe('AreaCalculatorTab', () => {
           roadSections: [
             {
               id: 'road-1',
-              roadName: '',
+              roadName: 'Main road',
               accountedForInStartingArea: '',
-              cuttingAuthorityMarkSequenceNo: '',
+              cuttingAuthorityMarkSequenceNo: '7',
               sectionStartM: '',
               sectionEndM: '',
               oneSidedOrTwoSided: '',
@@ -302,15 +332,14 @@ describe('AreaCalculatorTab', () => {
       />,
     );
 
-    const select = screen.getByRole('combobox', { name: 'Cutting authority is it located in' });
-    expect(Array.from((select as HTMLSelectElement).options).map(({ text }) => text)).toEqual([
-      'Choose an option',
-      '75/1AD',
-    ]);
+    // The tab still derives the options from every block row; the table now
+    // resolves a row's value against them instead of offering a select. The
+    // label appears twice: as the card's primary mark and as the table cell.
+    expect(screen.getAllByText('75/1AD')).toHaveLength(2);
   });
 
-  it('disables the cutting authority control with the exact note when no marks are available', () => {
-    render(
+  it('showsTheRawCuttingAuthority_whenNoMarksAreAvailable', () => {
+    renderTab(
       <AreaCalculatorTab
         model={{
           ...emptyModel,
@@ -319,7 +348,7 @@ describe('AreaCalculatorTab', () => {
               id: 'road-1',
               roadName: '',
               accountedForInStartingArea: '',
-              cuttingAuthorityMarkSequenceNo: '',
+              cuttingAuthorityMarkSequenceNo: '7',
               sectionStartM: '',
               sectionEndM: '',
               oneSidedOrTwoSided: '',
@@ -330,9 +359,10 @@ describe('AreaCalculatorTab', () => {
       />,
     );
 
-    const select = screen.getByRole('combobox', { name: 'Cutting authority is it located in' });
-    expect((select as HTMLSelectElement).disabled).toBe(true);
-    expect(screen.getByText('Options to be provided')).toBeTruthy();
+    // With no options to resolve against, the stored value is shown rather than
+    // blanked. The old "Options to be provided" note belonged to the select.
+    expect(screen.getByText('7')).toBeTruthy();
+    expect(screen.queryByText('Options to be provided')).toBeNull();
   });
 
   describe('advisory total', () => {
@@ -460,7 +490,7 @@ describe('AreaCalculatorTab', () => {
 
   describe('total', () => {
     it('shows the server total on load, rounded to three decimals, as inline sentence', () => {
-      render(<AreaCalculatorTab model={{ ...emptyModel, totalNetWasteAreaHa: 1.234567 }} />);
+      renderTab(<AreaCalculatorTab model={{ ...emptyModel, totalNetWasteAreaHa: 1.234567 }} />);
 
       expect(screen.getByTestId('area-calculator-total').textContent).toBe(
         'Total net waste area: 1.235 ha',
@@ -468,23 +498,23 @@ describe('AreaCalculatorTab', () => {
     });
 
     it('renders a dash when there is no total and zero as a real total', () => {
-      const { unmount } = render(<AreaCalculatorTab model={emptyModel} />);
+      const { unmount } = renderTab(<AreaCalculatorTab model={emptyModel} />);
 
       expect(screen.getByTestId('area-calculator-total').textContent).toBe(
         'Total net waste area: - ha',
       );
       unmount();
 
-      render(<AreaCalculatorTab model={{ ...emptyModel, totalNetWasteAreaHa: 0 }} />);
+      renderTab(<AreaCalculatorTab model={{ ...emptyModel, totalNetWasteAreaHa: 0 }} />);
 
       expect(screen.getByTestId('area-calculator-total').textContent).toBe(
         'Total net waste area: 0 ha',
       );
     });
 
-    it('recomputes from the row net waste values after an edit and falls back to a dash for an invalid row', async () => {
+    it('recomputes from the row net waste values once a row diverges from the model', async () => {
       const user = userEvent.setup();
-      render(
+      renderTab(
         <AreaCalculatorTab
           model={{
             ...emptyModel,
@@ -501,20 +531,34 @@ describe('AreaCalculatorTab', () => {
         'Total net waste area: 99 ha',
       );
 
-      // Both mark rows are rendered; editing the primary row recomputes total across all rows.
-      const netWasteInputs = screen.getAllByRole('textbox', { name: 'Net waste area (ha)' });
-      expect(netWasteInputs).toHaveLength(2);
-      const netWasteInput = netWasteInputs[0];
-      await user.clear(netWasteInput);
-      await user.type(netWasteInput, '0.5');
+      // The frame renders net waste area read-only (174:35593), so divergence
+      // comes from an editable field; the total then sums every row's value,
+      // including the secondary mark that the card no longer renders.
+      await user.type(screen.getByRole('textbox', { name: 'Starting area from FTA (ha)' }), '5');
 
       expect(screen.getByTestId('area-calculator-total').textContent).toBe(
-        'Total net waste area: 2.5 ha',
+        'Total net waste area: 3.23 ha',
+      );
+    });
+
+    it('falls back to a dash when a row has no net waste area to sum', async () => {
+      const user = userEvent.setup();
+      renderTab(
+        <AreaCalculatorTab
+          model={{
+            ...emptyModel,
+            blockRows: [
+              makeBlockRow({ id: 'row-1', markLabel: 'TM-1', netWasteAreaHa: '' }),
+              makeBlockRow({ id: 'row-2', markLabel: 'TM-2', netWasteAreaHa: '2' }),
+            ],
+            totalNetWasteAreaHa: 99,
+          }}
+        />,
       );
 
-      // An empty row value is never coerced to 0: the total becomes unavailable.
-      await user.clear(netWasteInputs[0]);
+      await user.type(screen.getByRole('textbox', { name: 'Starting area from FTA (ha)' }), '5');
 
+      // An empty row value is never coerced to 0: the total becomes unavailable.
       expect(screen.getByTestId('area-calculator-total').textContent).toBe(
         'Total net waste area: - ha',
       );
@@ -522,7 +566,7 @@ describe('AreaCalculatorTab', () => {
   });
 
   it('renders supplied rows read-only without any editing control or row action', () => {
-    render(
+    renderTab(
       <AreaCalculatorTab
         model={{
           ...emptyModel,

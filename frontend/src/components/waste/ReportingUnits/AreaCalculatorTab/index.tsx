@@ -6,7 +6,7 @@ import { getAreaInvalidText } from './BlockAreaDetailsCard/utils';
 import RoadAreaDetailsCard from './RoadAreaDetailsCard';
 
 import type { RoadSelectOption } from './RoadSectionsTable';
-import type { AreaCalculatorModel, BlockAreaRow, RoadSectionRow, RoadWidths } from './types';
+import type { AreaCalculatorModel, BlockAreaRow } from './types';
 import type { BlockDetailsDto, WasteAssessmentAreaSummaryDto } from '@/types/reportingUnit.types';
 
 import './index.scss';
@@ -257,12 +257,9 @@ const AreaCalculatorTab: FC<AreaCalculatorTabProps> = ({ model }) => {
         onChange={handleBlockRowsChange}
       />
       <RoadAreaDetailsCard
-        sections={roadSections}
-        widths={roadWidths}
-        mode={model.mode}
+        sections={model.roadSections}
+        widths={model.roadWidths}
         cuttingAuthorityOptions={cuttingAuthorityOptions}
-        onSectionsChange={setRoadSections}
-        onWidthsChange={setRoadWidths}
       />
       <section className="area-calculator-tab__total-card" aria-label="Total">
         <Grid className="detail-header-grid area-calculator-tab__total-grid">

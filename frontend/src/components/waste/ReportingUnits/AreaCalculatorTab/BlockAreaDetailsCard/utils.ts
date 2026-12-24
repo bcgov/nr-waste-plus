@@ -47,3 +47,12 @@ export const getAreaInvalidText = (value: string): string | undefined => {
  */
 export const toStartingAreaType = (value: string): StartingAreaType | '' =>
   value === 'NET' || value === 'GROSS' ? value : '';
+
+/**
+ * Maps a starting area basis to the text shown inside the combo box.
+ *
+ * @param value - Stored basis, or `''` when none was chosen.
+ * @returns `Net`/`Gross`, or `undefined` so the caller renders its placeholder.
+ */
+export const toStartingAreaTypeLabel = (value: StartingAreaType | ''): string | undefined =>
+  value === 'NET' ? 'Net' : value === 'GROSS' ? 'Gross' : undefined;

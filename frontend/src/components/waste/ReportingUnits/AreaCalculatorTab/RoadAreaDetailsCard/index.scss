@@ -50,27 +50,28 @@
   flex-direction: column;
   gap: $spacing-03;
 
-  &__container {
-    overflow-x: auto;
+  // Figma 161:25119: the data table header is its own tinted band above the
+  // table, because TableResource renders no caption of its own.
+  &__header {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-01;
+    padding: $spacing-05;
+    border-radius: $border-radius-04 $border-radius-04 0 0;
+    background-color: var(--cds-layer-01);
   }
 
-  // Table title/description and column headers follow the first-tab structured
-  // list rhythm: card heading type, secondary helper type and subtle rules.
-  .cds--data-table-header {
-    padding: $spacing-05 0;
-    border-bottom: 1px solid var(--cds-border-subtle-01);
-  }
-
-  .cds--data-table-header__title {
+  &__title {
     @include type.type-style('heading-01');
+    margin: 0;
     color: var(--cds-text-primary);
     font-weight: 700;
   }
 
-  .cds--data-table-header__description {
+  &__description {
     @include type.type-style('label-01');
+    margin: 0;
     color: var(--cds-text-secondary);
-    max-inline-size: none;
   }
 
   .cds--data-table thead th {
@@ -85,28 +86,9 @@
     border-bottom: 1px solid var(--cds-border-subtle-01);
   }
 
-  &__pagination {
-    background-color: var(--cds-background);
-  }
-
-  &__cell--wide {
-    min-width: $spacing-13;
-  }
-
-  &__actions {
-    align-items: center;
-    display: flex;
-    gap: $spacing-02;
-  }
-
+  // The derived length is numeric, so its digits stay aligned down the column.
   &__length {
     @include type.type-style('body-compact-01');
     font-variant-numeric: tabular-nums;
-  }
-
-  &__empty {
-    @include type.type-style('body-compact-01');
-    color: var(--cds-text-secondary);
-    margin: 0;
   }
 }

@@ -584,13 +584,19 @@ describe('ReportingUnitBlockDetailsPage', () => {
       mockBlockQuery({ data: blockDataWithTotal });
 
       const { user, panel } = await openAreaCalculatorTab();
-      const netWasteInputs = within(panel).getAllByRole('textbox', { name: 'Net waste area (ha)' });
 
-      await user.clear(netWasteInputs[0]);
-      await user.type(netWasteInputs[0], '3');
+      // Figma 174:35593 renders net waste area read-only, so it is not an input.
+      expect(within(panel).queryByRole('textbox', { name: 'Net waste area (ha)' })).toBeNull();
+
+      // Any row edit makes the rows diverge, and the total then sums the seeded
+      // per-mark values (1.5 + 2), including the secondary mark the card omits.
+      await user.type(
+        within(panel).getByRole('textbox', { name: 'Starting area from FTA (ha)' }),
+        '5',
+      );
 
       expect(within(panel).getByTestId('area-calculator-total').textContent).toBe(
-        'Total net waste area: 5 ha',
+        'Total net waste area: 3.5 ha',
       );
     });
 
