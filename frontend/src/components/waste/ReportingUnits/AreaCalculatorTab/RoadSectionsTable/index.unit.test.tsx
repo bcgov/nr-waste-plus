@@ -252,15 +252,44 @@ describe('RoadSectionsTable', () => {
       // eslint-disable-next-line testing-library/no-node-access -- focus assertion requires document.activeElement
       expect(document.activeElement).toBe(nameInput);
 
-      // Tab walks into the next cell control in DOM order.
+      // Tab walks every enabled control in the row in DOM order, so a control
+      // that stops being reachable by keyboard fails here instead of being
+      // skipped over by a direct focus() call.
+      const expectFocused = (element: HTMLElement) => {
+        // eslint-disable-next-line testing-library/no-node-access -- focus assertion requires document.activeElement
+        expect(document.activeElement).toBe(element);
+      };
+
       await user.tab();
-      // eslint-disable-next-line testing-library/no-node-access -- focus assertion requires document.activeElement
-      expect(document.activeElement).toBe(
+      expectFocused(
         screen.getByRole('combobox', { name: 'Is it accounted for in starting area?' }),
       );
 
-      // Delete the row with the keyboard from the focused action button.
-      screen.getByRole('button', { name: 'Delete' }).focus();
+      await user.tab();
+      expectFocused(screen.getByRole('combobox', { name: 'Cutting authority is it located in' }));
+
+      await user.tab();
+      expectFocused(screen.getByRole('textbox', { name: 'Section starts from road station (m)' }));
+
+      await user.tab();
+      expectFocused(screen.getByRole('textbox', { name: 'Section ends at road station (m)' }));
+
+      await user.tab();
+      expectFocused(screen.getByRole('combobox', { name: 'One-sided or two-sided?' }));
+
+      await user.tab();
+      expectFocused(screen.getByRole('combobox', { name: 'Road surface status' }));
+
+      await user.tab();
+      expectFocused(screen.getByRole('button', { name: 'Edit' }));
+
+      await user.tab();
+      expectFocused(screen.getByRole('button', { name: 'Replicate' }));
+
+      await user.tab();
+      expectFocused(screen.getByRole('button', { name: 'Delete' }));
+
+      // Delete the row with the keyboard from the action button reached by Tab.
       await user.keyboard('{Enter}');
 
       expect(screen.getByText('No road sections yet.')).toBeTruthy();

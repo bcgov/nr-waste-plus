@@ -184,14 +184,47 @@ test.describe('<ReportingUnitBlockDetailsPage />', () => {
     await expect(roadName).toHaveCount(1);
     await expect(roadName).toBeFocused();
 
-    // Tab walks to the next control in the row.
+    // Tab walks every enabled control in the row in DOM order, so a control that
+    // becomes unreachable by keyboard fails this journey instead of being skipped
+    // over by a direct focus() call.
     await page.keyboard.press('Tab');
     await expect(
       page.getByRole('combobox', { name: 'Is it accounted for in starting area?' }),
     ).toBeFocused();
 
+    // The cutting-authority select renders disabled in this fixture, so Tab
+    // skips it by design; assert that rather than expecting focus, so a change
+    // to either state is visible here.
+    await expect(
+      page.getByRole('combobox', { name: 'Cutting authority is it located in' }),
+    ).toBeDisabled();
+
+    await page.keyboard.press('Tab');
+    await expect(
+      page.getByRole('textbox', { name: 'Section starts from road station (m)' }),
+    ).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await expect(
+      page.getByRole('textbox', { name: 'Section ends at road station (m)' }),
+    ).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('combobox', { name: 'One-sided or two-sided?' })).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('combobox', { name: 'Road surface status' })).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Edit' })).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Replicate' })).toBeFocused();
+
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('button', { name: 'Delete' })).toBeFocused();
+
     // Enter on the focused delete action removes the row again.
-    await page.getByRole('button', { name: 'Delete' }).focus();
     await page.keyboard.press('Enter');
     await expect(roadName).toHaveCount(0);
     await expect(page.getByText('No road sections yet.')).toBeVisible();
