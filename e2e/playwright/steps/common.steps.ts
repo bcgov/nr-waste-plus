@@ -1,4 +1,4 @@
-import { expect } from "@playwright/test";
+import { expect, type APIResponse, type Route } from "@playwright/test";
 
 import { Given, Then, When } from "../fixtures";
 import { appReady } from "../fixtures/app-ready.ts";
@@ -85,12 +85,33 @@ Given(
   },
 );
 
+/**
+ * A rejected route.fetch renders as an error whose call log lists the outgoing
+ * request headers, and that log is written into error-context.md, which the HTML
+ * reporter copies into the uploaded report. On a deployed run those headers carry
+ * the live bearer token and the IdP SMSESSION cookie, so rethrow with only the
+ * reason line and the URL.
+ */
+async function fetchRoutedRequest(route: Route): Promise<APIResponse> {
+  try {
+    return await route.fetch();
+  } catch (error) {
+    const reason = String((error as Error)?.message ?? error).split("\n", 1)[0];
+    // Only the first line is kept: the full message carries a call log with the
+    // request headers. The original stays reachable as `cause` for the runner,
+    // which does not render it into error-context.md.
+    throw new Error(`route.fetch failed for ${route.request().url()}: ${reason}`, {
+      cause: error,
+    });
+  }
+}
+
 /** Mutates the real response instead of replacing it, as Cypress' continue did. */
 Given(
   "the reporting unit API for {string} returns no grade",
   async ({ page }, reportingUnitId: string) => {
     await page.route(`**/api/reporting-units/${reportingUnitId}`, async (route) => {
-      const response = await route.fetch();
+      const response = await fetchRoutedRequest(route);
       // Cypress left non-object response bodies untouched; do the same when the
       // backend answers with an error page or an empty body.
       if (!(response.headers()["content-type"] ?? "").includes("application/json")) {
