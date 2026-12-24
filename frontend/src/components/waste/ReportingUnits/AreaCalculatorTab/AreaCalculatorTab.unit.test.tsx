@@ -306,4 +306,127 @@ describe('AreaCalculatorTab', () => {
     expect((select as HTMLSelectElement).disabled).toBe(true);
     expect(screen.getByText('Options to be provided')).toBeTruthy();
   });
+
+  describe('advisory total', () => {
+    const totalText = () =>
+      screen.getByTestId('card-item-content-area-calculator-total').textContent;
+
+    const rowModel = (netWasteAreaHa: string, serverTotal: number | null) => ({
+      ...emptyModel,
+      blockRows: [
+        {
+          id: 'row-1',
+          blockMarkSequenceNo: 1,
+          markLabel: '75/1AD',
+          source: 'MANUAL' as const,
+          startingAreaHa: '',
+          netWasteAreaHa,
+          warnings: [],
+        },
+      ],
+      totalNetWasteAreaHa: serverTotal,
+    });
+
+    it.each([
+      ['1.2345', '-'],
+      ['0.0001', '-'],
+      ['0', '0'],
+      ['1.5', '1.5'],
+    ])('client total for the entered value %s renders %s', async (value, expected) => {
+      const user = userEvent.setup();
+      render(<AreaCalculatorTab model={rowModel('', null)} />);
+
+      const input = screen.getByRole('textbox', { name: 'Net waste area (ha)' });
+      await user.type(input, value);
+
+      expect(totalText()).toBe(expected);
+    });
+
+    it('follows a refetched server total when the user has not edited any row', () => {
+      const { rerender } = render(<AreaCalculatorTab model={rowModel('1.5', 1.5)} />);
+      expect(totalText()).toBe('1.5');
+
+      // The page keys the tab by block, so a refetch of the same block rebuilds
+      // the model without remounting. The stale local rows must not win.
+      rerender(<AreaCalculatorTab model={rowModel('2', 2)} />);
+      expect(totalText()).toBe('2');
+    });
+
+    it('keeps a user edit authoritative over a later refetch', async () => {
+      const user = userEvent.setup();
+      const { rerender } = render(<AreaCalculatorTab model={rowModel('1.5', 1.5)} />);
+
+      await user.type(screen.getByRole('textbox', { name: 'Net waste area (ha)' }), '3');
+      expect(totalText()).toBe('1.53');
+
+      rerender(<AreaCalculatorTab model={rowModel('2', 2)} />);
+      expect(totalText()).toBe('1.53');
+    });
+
+    it('restores the server total when an edit is reverted to the server value', async () => {
+      const user = userEvent.setup();
+      render(<AreaCalculatorTab model={rowModel('1.5', 99)} />);
+
+      const input = screen.getByRole('textbox', { name: 'Net waste area (ha)' });
+      await user.clear(input);
+      await user.type(input, '4');
+      expect(totalText()).toBe('4');
+
+      await user.clear(input);
+      await user.type(input, '1.5');
+      expect(totalText()).toBe('99');
+    });
+
+    describe('per-row refresh', () => {
+      const twoRowModel = (first: string, second: string, serverTotal: number) => ({
+        ...emptyModel,
+        blockRows: [
+          {
+            id: 'row-1',
+            blockMarkSequenceNo: 1,
+            markLabel: '75/1AD',
+            source: 'MANUAL' as const,
+            startingAreaHa: '',
+            netWasteAreaHa: first,
+            warnings: [],
+          },
+          {
+            id: 'row-2',
+            blockMarkSequenceNo: 2,
+            markLabel: 'RT0001',
+            source: 'MANUAL' as const,
+            startingAreaHa: '',
+            netWasteAreaHa: second,
+            warnings: [],
+          },
+        ],
+        totalNetWasteAreaHa: serverTotal,
+      });
+
+      it('refreshes an untouched row after another row was edited', async () => {
+        const user = userEvent.setup();
+        const { rerender } = render(<AreaCalculatorTab model={twoRowModel('1.5', '2', 3.5)} />);
+
+        const [first] = screen.getAllByRole('textbox', { name: 'Net waste area (ha)' });
+        await user.clear(first);
+        await user.type(first, '4');
+        expect(totalText()).toBe('6');
+
+        // row-1 holds the user's edit; row-2 was never touched, so it must
+        // follow the refreshed server value rather than its mount-time copy.
+        rerender(<AreaCalculatorTab model={twoRowModel('1.5', '5', 6.5)} />);
+        expect(totalText()).toBe('9');
+      });
+
+      it('follows the model in read-only mode, where no edit is possible', () => {
+        const { rerender } = render(
+          <AreaCalculatorTab model={{ ...twoRowModel('1.5', '2', 3.5), mode: 'read-only' }} />,
+        );
+        expect(totalText()).toBe('3.5');
+
+        rerender(<AreaCalculatorTab model={{ ...twoRowModel('2', '5', 7), mode: 'read-only' }} />);
+        expect(totalText()).toBe('7');
+      });
+    });
+  });
 });

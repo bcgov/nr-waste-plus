@@ -3,7 +3,7 @@ import { useState, type FC } from 'react';
 
 import ReadonlyInput from '@/components/Form/ReadonlyInput';
 
-import BlockAreaDetailsCard from './BlockAreaDetailsCard';
+import BlockAreaDetailsCard, { getAreaInvalidText } from './BlockAreaDetailsCard';
 import RoadAreaDetailsCard from './RoadAreaDetailsCard';
 
 import type { RoadSelectOption } from './RoadSectionsTable';
@@ -17,9 +17,6 @@ import './index.scss';
  * the final copy.
  */
 const TOTAL_ADVISORY_DESCRIPTION = 'Value is calculated and may change after save.';
-
-/** Non-negative decimal text: no sign, no exponent. */
-const NET_WASTE_VALUE_PATTERN = /^\d+(?:\.\d+)?$/;
 
 /**
  * Rounds a value to three decimals for display.
@@ -41,13 +38,19 @@ const formatTotal = (value: number | null | undefined): string =>
 /**
  * Sums the block rows' net waste areas for the advisory client-side total.
  *
- * Empty and invalid text is never coerced to `0`: any row without a valid
- * non-negative number makes the total unavailable (`undefined`), so the
- * display falls back to `-`.
+ * A row is accepted only when {@link getAreaInvalidText} - the same validator
+ * {@link BlockAreaDetailsCard} shows its inline error with - reports no problem,
+ * so the total can never be built from values the card is flagging. Without
+ * that, `1.2345` would sum and round to a displayed `1.235`, and `0.0001` would
+ * round to `0`, both while the card marks the row invalid. A genuine `0` stays
+ * valid.
+ *
+ * Empty and invalid text is never coerced to `0`: any row without a valid value
+ * makes the total unavailable (`undefined`), so the display falls back to `-`.
  *
  * @param rows - Block area rows in form state.
- * @returns The summed net waste area, or `undefined` when a row is not a
- *   valid number.
+ * @returns The summed net waste area, or `undefined` when a row is empty or
+ *   invalid.
  */
 const sumNetWasteAreas = (rows: readonly BlockAreaRow[]): number | undefined => {
   let sum = 0;
@@ -55,7 +58,7 @@ const sumNetWasteAreas = (rows: readonly BlockAreaRow[]): number | undefined => 
   for (const row of rows) {
     const text = row.netWasteAreaHa?.trim() ?? '';
 
-    if (text === '' || !NET_WASTE_VALUE_PATTERN.test(text)) {
+    if (text === '' || getAreaInvalidText(text) !== undefined) {
       return undefined;
     }
 
@@ -64,18 +67,6 @@ const sumNetWasteAreas = (rows: readonly BlockAreaRow[]): number | undefined => 
 
   return sum;
 };
-
-/**
- * Content key for a block rows array.
- *
- * The page rebuilds the model on every render, so identity comparison would
- * always differ; rows are plain data, so serializing them is enough to tell
- * "still the model" from "edited in this tab".
- *
- * @param rows - Block area rows.
- * @returns A stable string for the rows' content.
- */
-const toBlockRowsKey = (rows: readonly BlockAreaRow[]): string => JSON.stringify(rows);
 
 /** Block-details fields the Area calculator shell reads. */
 export type AreaCalculatorBlockInput = Pick<
@@ -198,25 +189,51 @@ export const buildAreaCalculatorModel = (block: AreaCalculatorBlockInput): AreaC
  *
  * Renders the typed view model in design order: the block area details card
  * (#1623), the road area details card (#1624) and the advisory total. The
- * server total shows on load; once the block rows diverge from the model (an
- * edit or add), the total is recalculated in the frontend from the rows' net
- * waste values. The total is always qualified as advisory. The page action row
- * owns Back/Next/Save, so the tab renders no footer. Block area and road edits
- * stay in local state seeded from the model - the page keys this tab per
+ * server total shows on load; once a row's value differs from the model, the
+ * total is recalculated in the frontend from the rows' net waste values. The
+ * total is always qualified as advisory. The page action row owns
+ * Back/Next/Save, so the tab renders no footer. Block area edits are held
+ * per row against the model, so untouched rows keep following the model; road
+ * edits stay in local state seeded from the model. The page keys this tab per
  * block, so a block change remounts and reseeds it.
  */
 const AreaCalculatorTab: FC<AreaCalculatorTabProps> = ({ model }) => {
   const isReadOnly = model.mode === 'read-only';
-  const [blockRows, setBlockRows] = useState<BlockAreaRow[]>(() => [...model.blockRows]);
   const [roadSections, setRoadSections] = useState<RoadSectionRow[]>(() => [...model.roadSections]);
   const [roadWidths, setRoadWidths] = useState<RoadWidths>(() => ({ ...model.roadWidths }));
 
-  // D-016: the server total is authoritative until the rows change; after an
-  // edit or add the frontend recalculates from the row net-waste values.
-  const blockRowsDivergedFromModel = toBlockRowsKey(blockRows) !== toBlockRowsKey(model.blockRows);
-  const totalNetWasteAreaHa = blockRowsDivergedFromModel
-    ? sumNetWasteAreas(blockRows)
-    : model.totalNetWasteAreaHa;
+  // Seeding a full copy of the rows once at mount and comparing it to the model
+  // makes any model change look like a user edit: the tab would then sum stale
+  // rows and discard a fresh server total, and in read-only mode - where no edit
+  // is possible - it would be wrong every time. Edits are therefore tracked per
+  // row against the model, so untouched rows keep following the model and only
+  // rows the user actually changed (and not reverted) drive the client sum.
+  const [rowEdits, setRowEdits] = useState<Record<string, BlockAreaRow>>({});
+  const blockRows = model.blockRows.map((row) => rowEdits[row.id] ?? row);
+  const hasRowEdits = Object.keys(rowEdits).length > 0;
+
+  const handleBlockRowsChange = (next: readonly BlockAreaRow[]) => {
+    const draft = { ...rowEdits };
+
+    for (const row of next) {
+      const server = model.blockRows.find((candidate) => candidate.id === row.id);
+
+      if (server === undefined || JSON.stringify(server) !== JSON.stringify(row)) {
+        draft[row.id] = row;
+      } else {
+        // Back to the server value: the row is pristine again, so let it follow
+        // the model rather than pinning a copy that would block a later refresh.
+        delete draft[row.id];
+      }
+    }
+
+    setRowEdits(draft);
+  };
+
+  // D-016: the server total is authoritative while no row differs from the
+  // model; once one does, the frontend recalculates from the row net-waste
+  // values.
+  const totalNetWasteAreaHa = hasRowEdits ? sumNetWasteAreas(blockRows) : model.totalNetWasteAreaHa;
   const totalText = formatTotal(totalNetWasteAreaHa);
 
   // Cutting authority options are the block marks available to this tab. The
@@ -257,7 +274,11 @@ const AreaCalculatorTab: FC<AreaCalculatorTabProps> = ({ model }) => {
         {blockRows.length === 0 ? (
           <p className="area-calculator-tab__empty">No block area rows yet.</p>
         ) : (
-          <BlockAreaDetailsCard rows={blockRows} mode={model.mode} onChange={setBlockRows} />
+          <BlockAreaDetailsCard
+            rows={blockRows}
+            mode={model.mode}
+            onChange={handleBlockRowsChange}
+          />
         )}
       </section>
       <section className="area-calculator-tab__section" aria-label="Road area details">
