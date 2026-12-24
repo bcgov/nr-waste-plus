@@ -26,5 +26,8 @@
       "totalBillableVolumeM3" : 0,
       "totalCutControlVolumeM3" : 0
     }
-  }
+  },
+  "licenseNumber" : "FILE-TEST",
+  "cuttingPermit" : "CP-TEST",
+  "timberMark" : "TM-TEST"
 }
