@@ -28,7 +28,7 @@ type QualityFixtures = {
 };
 
 // One worker process, one cache: two scenarios on the same URL and options
-// reuse the single Lighthouse audit (the Cypress task had the same contract).
+// reuse the single Lighthouse audit, which is also the quality-gate contract.
 const reportCache = new Map<string, LighthouseReport>();
 
 export const test = base.extend<QualityFixtures>({

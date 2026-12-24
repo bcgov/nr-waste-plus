@@ -15,11 +15,15 @@ export const PreferenceProvider: FC<PreferenceProviderProps> = ({ children }) =>
   const user = auth?.user;
   const isAuthLoading = auth?.isLoading ?? false;
   const userId = user?.userName ?? user?.providerUsername;
-  const { isFetched, data } = useQuery({
+  const { data } = useQuery({
     queryKey: queryKeys.preference.userPreference(userId),
     queryFn: loadUserPreference,
     enabled: auth ? !isAuthLoading && userId !== undefined : true,
   });
+  // `data` is only set by a successful load and is kept when a later background
+  // refetch fails. Deriving isLoaded from it (rather than `isSuccess`) keeps a
+  // transient refetch error from resetting the theme adoption latch in ThemeProvider.
+  const isLoaded = data !== undefined;
 
   // Ref tracks the latest preference for merge logic inside updatePreferences.
   // Using a ref keeps updatePreferences stable (no recreation on every change),
@@ -54,6 +58,8 @@ export const PreferenceProvider: FC<PreferenceProviderProps> = ({ children }) =>
     // updatePreferences so the UI is immediately consistent. The next background
     // refetch (stale time / window focus) will reconcile with the server.
     onError: (error: Error) => {
+      // Intentional: a failed save has no UI surface yet; log so it is visible in devtools.
+      // eslint-disable-next-line no-console
       console.error('Failed to save user preference:', error);
     },
   });
@@ -97,9 +103,9 @@ export const PreferenceProvider: FC<PreferenceProviderProps> = ({ children }) =>
     () => ({
       userPreference: livePreference ?? initialValue,
       updatePreferences,
-      isLoaded: isFetched,
+      isLoaded,
     }),
-    [livePreference, updatePreferences, isFetched],
+    [livePreference, updatePreferences, isLoaded],
   );
 
   return <PreferenceContext.Provider value={contextValue}>{children}</PreferenceContext.Provider>;

@@ -5,7 +5,7 @@ import { openAppIfBlank } from "../fixtures/app-ready.ts";
 import { textPattern } from "../support/text.ts";
 
 Then("I can read {string}", async ({ page }, text: string) => {
-  // Cypress' login hook had already landed on /search for these scenarios.
+  // These scenarios assume the app is already open on /search.
   await openAppIfBlank(page);
   await expect(page.getByText(textPattern(text)).first()).toBeVisible({
     timeout: 30_000,
@@ -26,7 +26,7 @@ Then("I wait for the text {string} to appear", async ({ page }, text: string) =>
 Then(
   "I wait for the text {string} to appear after {string}",
   async ({ page }, text: string, waitFor: string) => {
-    // Playwright has no Cypress aliases; the named value is the response URL
+    // There are no route aliases; the named value is the response URL
     // fragment to wait for before asserting the content.
     await page.waitForResponse((response) => response.url().includes(waitFor), {
       timeout: 10_000,

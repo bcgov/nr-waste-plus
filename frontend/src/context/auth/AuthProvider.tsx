@@ -2,11 +2,9 @@ import isEqual from 'lodash/isEqual';
 import { type User } from 'oidc-client-ts';
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react';
 
-import { isUserActive, resetActivityTracking, startActivityTracking } from '@/services/activity';
 import {
   ensureFreshUser,
   getStoredUser,
-  needsRenewal,
   removeUserLocally,
   signIn,
   signOut,
@@ -97,8 +95,8 @@ export const preserveRolesReference = (
 /**
  * Provides authenticated user state and auth actions to the application tree.
  *
- * Renewal is activity-gated: a visible tab with interaction inside the idle
- * window keeps its session alive; an idle or hidden tab lets the token lapse.
+ * Renewal follows the SSO refresh token: an active or idle tab with a valid
+ * refresh token keeps its session alive until the realm session itself ends.
  *
  * @param props The provider props.
  * @param props.children The subtree that consumes auth state.
@@ -175,9 +173,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   );
 
   /**
-   * Evaluates the stored session. Active users inside the renewal window are
-   * renewed; idle users with an expired token are cleared locally so the route
-   * guard lands them on the public login buttons.
+   * Evaluates the stored session and silently renews it when it is inside the
+   * renewal window. Visibility and pointer/keyboard activity never short-circuit
+   * renewal: the SSO refresh token is the authority on whether the session is
+   * still alive, so background or reading tabs are not logged out prematurely.
    *
    * @param silent Skip the loading flag and de-duplicate fallback ticks.
    */
@@ -193,12 +192,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
           setUser(undefined);
           setRenewalError(undefined);
           clearRenewalTimer();
-          return;
-        }
-
-        if (needsRenewal(stored) && !isUserActive()) {
-          await clearSessionLocally();
-          setRenewalError(undefined);
           return;
         }
 
@@ -219,11 +212,10 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         if (!silent) setIsLoading(false);
       }
     },
-    [clearRenewalTimer, clearSessionLocally, handleRenewalFailure, scheduleEvaluation],
+    [clearRenewalTimer, handleRenewalFailure, scheduleEvaluation],
   );
   useEffect(() => {
     evaluateRef.current = refreshUserState;
-    const stopTracking = startActivityTracking();
 
     // Keep the initialize function out of the effect body so the state update
     // happens after the mount commit, not synchronously during the effect.
@@ -237,7 +229,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     }, FALLBACK_INTERVAL_MS);
 
     return () => {
-      stopTracking();
       if (fallbackTimerRef.current) clearInterval(fallbackTimerRef.current);
       clearRenewalTimer();
     };
@@ -253,7 +244,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
    * `id_token_hint`); local cleanup only happens as the failure fallback.
    */
   const logout = useCallback(async () => {
-    resetActivityTracking();
     try {
       await signOut();
     } catch {

@@ -15,7 +15,7 @@ export type AxeRunData = Pick<
  * scenario pass.
  */
 export async function runAxe(page: Page, selector?: string): Promise<AxeRunData> {
-  // Cypress waited for the loading overlay before injecting axe.
+  // Wait for the loading overlay before injecting axe.
   await expect(page.getByTestId("loading")).toHaveCount(0, { timeout: 10_000 });
   await injectAxe(page);
 

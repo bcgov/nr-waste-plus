@@ -38,8 +38,8 @@ Then(
     const field = inputByLabel(page, input);
     await expect(field).toBeVisible();
     await expect(field).toBeEnabled();
-    // The alias was a URL-pattern intercept in Cypress; wait for the same
-    // endpoint before selecting the option it returns.
+    // The alias names a URL pattern rather than a stored intercept, so wait
+    // for the same endpoint before selecting the option it returns.
     const optionsResponse = page.waitForResponse(
       (response) => response.url().includes("/api/search/reporting-units-users"),
       { timeout: 15_000 },
@@ -88,7 +88,7 @@ async function setSwitch(
   const control = page.getByRole("switch", { name: label });
   await expect(control).toHaveAttribute("aria-checked", expected);
   // Carbon's decorative label sibling covers the switch centre, so a normal
-  // click is intercepted; Cypress force-clicked for the same reason.
+  // click is intercepted, so the step force-clicks for the same reason.
   await control.click({ force: true });
   await expect(control).toHaveAttribute(
     "aria-checked",

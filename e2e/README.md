@@ -35,13 +35,16 @@ dedicated `lighthouse` project.
 
 ### Target environment
 
-Set `CYPRESS_baseUrl` to the deployed instance:
+Point the suite at the deployed instance with `E2E_BASE_URL`:
 
 ```bash
-CYPRESS_baseUrl=https://nr-waste-plus-12-frontend.apps.silver.devops.gov.bc.ca npm run pw:test
+E2E_BASE_URL=https://nr-waste-plus-12-frontend.apps.silver.devops.gov.bc.ca npm run pw:test
 ```
 
 Precedence: `CYPRESS_baseUrl` -> `E2E_BASE_URL` -> `http://localhost:3000`.
+The `CYPRESS_baseUrl` name wins because the deployed-test lane still sets it;
+it is a legacy alias for this URL only, and `E2E_BASE_URL` is the name to use
+for new work.
 
 **Rate-limit warning.** The OpenShift route allows 75 new TCP connections and
 150 HTTP requests per 3 s per client IP. A fresh browser context opening the
@@ -55,8 +58,9 @@ Do not run parallel workers against the deployed URL.
 Loaded from this package's git-ignored `.env`. Recognised names:
 `idir_username`, `idir_password`, `idir_totp_secret`, `bceid_username`,
 `bceid_password`, plus `CYPRESS_`-prefixed, `IDIR_*`, and local `*2` variants.
-The `CYPRESS_*` aliases are retained for compatibility with the deployed-test
-environment, which also sets `CYPRESS_baseUrl`. Never commit these values.
+The `CYPRESS_` prefix is a legacy variable spelling only — the runner is
+Playwright. The aliases are kept because the deployed-test environment still
+publishes those names, including `CYPRESS_baseUrl`. Never commit these values.
 
 ## Trace and video
 

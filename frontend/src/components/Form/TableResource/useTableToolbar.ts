@@ -48,6 +48,11 @@ export function useTableToolbar<T>(id: string, headers: TableHeaderType<T, Neste
   }, [id, headers, isLoaded, userPreference]);
 
   const onToggleHeader = (headerId: string) => {
+    // Saving before the record loads would PUT a partial object and erase stored
+    // column settings. Ignore toggles until the saved selection has been applied.
+    if (!isLoaded) {
+      return;
+    }
     const toggled = tableHeaders.find((header) => getHeaderId(header) === headerId);
     if (!toggled) {
       return;

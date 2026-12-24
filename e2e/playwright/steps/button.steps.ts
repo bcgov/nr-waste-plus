@@ -3,6 +3,7 @@ import { expect, type Locator, type Page, type Response } from "@playwright/test
 import { Given, Then, When } from "../fixtures";
 import { kindFromTags } from "../fixtures/shared-context.fixture.ts";
 import { button, clickButton } from "../support/locators.ts";
+import { clickThemeToggle, waitForPreferenceLoad } from "../support/preferences.ts";
 
 const selectPreferenceOption = async (
   page: Page,
@@ -33,7 +34,7 @@ const selectPreferenceOption = async (
   }
 };
 
-// Cypress' findButton accepts both buttons and links; the ordered locator probe
+// Button lookup accepts both buttons and links; the ordered locator probe
 // in support/locators.ts keeps that contract without force clicks or sleeps.
 When(
   "I click on the {string} button",
@@ -70,7 +71,7 @@ When("I select the client {string}", async ({ page }, clientNumber: string) => {
 
 When("I select the district {string}", async ({ page }, districtName: string) => {
   // The district name lives on the <li aria-label>, while the button's own
-  // accessible name also carries "ID <code>", so scope by the Cypress selector.
+  // accessible name also carries "ID <code>", so scope by the aria-label selector.
   const district = page
     .getByTestId("header-panel")
     .locator(`li[aria-label=${JSON.stringify(districtName)}] button`);
@@ -100,12 +101,7 @@ When("I close the profile panel", async ({ page }) => {
 });
 
 When("I click on the theme toggle", async ({ page }) => {
-  // The toggle's aria-label names the mode it switches TO, so there is no
-  // stable accessible name for "theme toggle" to click by.
-  // TODO(a11y-name): Carbon HeaderGlobalAction has no "theme toggle" name.
-  const toggle = page.getByTestId("theme-toggle");
-  await expect(toggle).toBeVisible();
-  await toggle.click();
+  await clickThemeToggle(page);
 });
 
 Then(
@@ -119,13 +115,16 @@ Then(
 );
 
 Given("the app is in light mode", async ({ page }) => {
+  // Wait for the persisted preference to hydrate before reading the toggle's
+  // aria-label; while loading, the app shows the default light theme.
+  await waitForPreferenceLoad(page);
   // The aria-label names the target mode, so the current mode is the opposite.
   // Persisted preferences can start the account in dark mode; normalize first.
   // TODO(a11y-name): the toggle is only addressable via its data-testid.
   const toggle = page.getByTestId("theme-toggle");
   await expect(toggle).toBeVisible({ timeout: 30_000 });
   if ((await toggle.getAttribute("aria-label")) === "Switch to light mode") {
-    await toggle.click();
+    await clickThemeToggle(page);
   }
   await expect(toggle).toHaveAttribute("aria-label", "Switch to dark mode");
 });
@@ -139,8 +138,8 @@ When("I search", async ({ page }) => {
       response.request().method() === "GET",
     { timeout: 15_000 },
   );
-  // The advanced modal covers the page's Search button. Cypress force-clicked
-  // through the overlay; Playwright uses the modal's own Search button instead.
+  // The advanced modal covers the page's Search button, so a plain click on it
+  // would be intercepted; Playwright uses the modal's own Search button.
   // TODO(a11y-name): the modal button has no unique role name beyond "Search".
   const modalSearch = page.locator("#as-modal-search-button-most");
   const target = (await modalSearch.isVisible()) ? modalSearch : await button(page, "Search");

@@ -8,8 +8,8 @@ export async function appReady(page: Page): Promise<void> {
 }
 
 /**
- * Cypress' @loginAs* hook left the browser on /search before the test body.
- * A Playwright page starts on about:blank, so assertions that run before an
+ * These scenarios assume the app is already open on /search. A Playwright page
+ * starts on about:blank, so assertions that run before an
  * explicit `I visit` step land the authenticated app first.
  */
 export async function openAppIfBlank(page: Page, path = "/search"): Promise<void> {

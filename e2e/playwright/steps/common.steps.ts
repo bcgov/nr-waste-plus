@@ -3,16 +3,29 @@ import nodePath from "node:path";
 import { expect } from "@playwright/test";
 
 import { baseURL } from "../env.ts";
-import { Given, Then } from "../fixtures";
+import { Given, Then, When } from "../fixtures";
 import { appReady } from "../fixtures/app-ready.ts";
 import { connectionBudget } from "../fixtures/connection-budget.ts";
+import {
+  armPreferenceLoad,
+  waitForPreferenceLoad,
+} from "../support/preferences.ts";
 
 Given("I visit {string}", async ({ page }, path: string) => {
   // A document navigation reopens the app's asset burst, which the Silver
   // route rate-limits per client IP (guide §0). SPA route changes do not.
   await connectionBudget.beforePageLoad();
+  armPreferenceLoad(page);
   await page.goto(path, { waitUntil: "domcontentloaded" });
   await appReady(page);
+});
+
+When("I reload the page", async ({ page }) => {
+  await connectionBudget.beforePageLoad();
+  armPreferenceLoad(page);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await appReady(page);
+  await waitForPreferenceLoad(page);
 });
 
 Then(
@@ -27,7 +40,7 @@ Then(
 /**
  * The grade selects the submission-details twin: COASTAL/coast resolves to the
  * coast variant, everything else to the interior variant. Values mirror the
- * frontend's reportingUnitPayload fixture, as in the Cypress stub.
+ * frontend's reportingUnitPayload fixture.
  */
 Given(
   "the reporting unit API for {string} returns the {string} district average unit",
@@ -75,14 +88,14 @@ Given(
   },
 );
 
-/** Mutates the real response instead of replacing it, as Cypress' continue did. */
+/** Mutates the real response instead of replacing it with a stub. */
 Given(
   "the reporting unit API for {string} returns no grade",
   async ({ page }, reportingUnitId: string) => {
     await page.route(`**/api/reporting-units/${reportingUnitId}`, async (route) => {
       const response = await route.fetch();
-      // Cypress left non-object response bodies untouched; do the same when the
-      // backend answers with an error page or an empty body.
+      // Leave non-object response bodies untouched, so an error page or an
+      // empty body from the backend passes through unchanged.
       if (!(response.headers()["content-type"] ?? "").includes("application/json")) {
         await route.fulfill({ response });
         return;
