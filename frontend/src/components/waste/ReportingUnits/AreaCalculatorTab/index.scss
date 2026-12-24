@@ -62,11 +62,6 @@
     @include type.type-style('body-compact-01');
   }
 
-  &__warning {
-    @include type.type-style('label-01');
-    color: $text-error;
-  }
-
   &__widths {
     display: flex;
     flex-direction: column;

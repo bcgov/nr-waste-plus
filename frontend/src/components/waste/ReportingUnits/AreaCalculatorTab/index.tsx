@@ -1,5 +1,7 @@
 import { Tag } from '@carbon/react';
-import { type FC } from 'react';
+import { useState, type FC } from 'react';
+
+import BlockAreaDetailsCard from './BlockAreaDetailsCard';
 
 import type { AreaCalculatorModel, BlockAreaRow } from './types';
 import type { BlockDetailsDto, WasteAssessmentAreaSummaryDto } from '@/types/reportingUnit.types';
@@ -63,9 +65,11 @@ const toNumericText = (value: number | null | undefined): string | null =>
  * Adapts the waste assessment area summary into block area rows.
  *
  * Contract gaps isolated here: the summary carries no block mark sequence
- * number and no starting area, so `blockMarkSequenceNo` stays `null` and
- * `startingAreaHa` stays `''` (not entered) instead of being guessed. Rows are
- * server-prefilled data, hence `FTA_PREFILL`; nothing is editable yet.
+ * number, no starting area, no road permit mark and no per-mark reserve/NP/
+ * additional areas, so those stay empty (`null` for the sequence number, `''`
+ * for numeric text meaning "not entered") instead of being guessed. Rows are
+ * server-prefilled data, hence `FTA_PREFILL`; the starting area is empty until
+ * the FTA prefill lands (spike #1629), so no prefill tag renders yet.
  *
  * @param summary - Waste assessment area summary from the block-details payload.
  * @returns One row per prefilled mark, or an empty array when there is no summary.
@@ -88,6 +92,11 @@ const buildBlockRows = (
     source: 'FTA_PREFILL',
     startingAreaHa: '',
     netWasteAreaHa: toNumericText(mark.netWasteAreaHa),
+    roadPermitMark: '',
+    startingAreaType: '',
+    totalReserveAndRetentionAreaHa: '',
+    totalNpAreaHa: '',
+    additionalAreasWithWastePresentHa: '',
     warnings: mark.timberMarkId ? [] : ['Timber mark is not available for this FTA prefill row.'],
   }));
 };
@@ -118,12 +127,15 @@ export const buildAreaCalculatorModel = (block: AreaCalculatorBlockInput): AreaC
  * Area calculator tab shell (issue #1622).
  *
  * Renders the typed view model: the mode seam (form vs read-only), the block
- * area rows, the road sections and the road widths. Card contents, the total
- * card, footer navigation and persistence are delivered by follow-up issues;
- * this shell proves the model renders empty-safe and read-only-safe.
+ * area details card (#1623), the road sections and the road widths. Road card
+ * contents, the total card, footer navigation and persistence are delivered by
+ * follow-up issues; this shell proves the model renders empty-safe and
+ * read-only-safe. Block area edits stay in local state seeded from the model -
+ * the page keys this tab per block, so a block change remounts and reseeds it.
  */
 const AreaCalculatorTab: FC<AreaCalculatorTabProps> = ({ model }) => {
   const isReadOnly = model.mode === 'read-only';
+  const [blockRows, setBlockRows] = useState<BlockAreaRow[]>(() => [...model.blockRows]);
 
   return (
     <div className="area-calculator-tab">
@@ -135,26 +147,10 @@ const AreaCalculatorTab: FC<AreaCalculatorTabProps> = ({ model }) => {
       </div>
       <section className="area-calculator-tab__section" aria-label="Block area">
         <h3 className="area-calculator-tab__section-title">Block area</h3>
-        {model.blockRows.length === 0 ? (
+        {blockRows.length === 0 ? (
           <p className="area-calculator-tab__empty">No block area rows yet.</p>
         ) : (
-          <ul className="area-calculator-tab__rows" aria-label="Block area rows">
-            {model.blockRows.map((row) => (
-              <li key={row.id} className="area-calculator-tab__row">
-                <span className="area-calculator-tab__row-label">
-                  {row.markLabel ?? 'Unlabelled mark'}
-                </span>
-                <span className="area-calculator-tab__row-value">
-                  {row.netWasteAreaHa ?? '-'} ha net waste
-                </span>
-                {row.warnings.map((warning, index) => (
-                  <span key={`${row.id}-${index}`} className="area-calculator-tab__warning">
-                    {warning}
-                  </span>
-                ))}
-              </li>
-            ))}
-          </ul>
+          <BlockAreaDetailsCard rows={blockRows} mode={model.mode} onChange={setBlockRows} />
         )}
       </section>
       <section className="area-calculator-tab__section" aria-label="Road sections">

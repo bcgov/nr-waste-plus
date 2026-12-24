@@ -1,4 +1,5 @@
 import { render, screen, within } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
 import { describe, expect, it } from 'vitest';
 
 import AreaCalculatorTab, { buildAreaCalculatorModel } from './index';
@@ -130,7 +131,7 @@ describe('AreaCalculatorTab', () => {
     expect(screen.queryByText('Editable')).toBeNull();
   });
 
-  it('renders supplied rows, warnings, road sections and widths', () => {
+  it('renders supplied rows through the block area details card, road sections and widths', () => {
     render(
       <AreaCalculatorTab
         model={{
@@ -169,13 +170,40 @@ describe('AreaCalculatorTab', () => {
     );
 
     expect(screen.getByText('75/1AD')).toBeTruthy();
-    expect(screen.getByText('9.5 ha net waste')).toBeTruthy();
+    expect(screen.getByText('9.5')).toBeTruthy();
     expect(screen.getByText('Check area')).toBeTruthy();
+    expect(screen.getByText('Starting area from FTA (ha)')).toBeTruthy();
     expect(screen.getByText('Main road')).toBeTruthy();
     expect(screen.getByText('0–120 m')).toBeTruthy();
     const widths = screen.getByRole('region', { name: 'Road widths' });
     expect(within(widths).getByText('4.5')).toBeTruthy();
     expect(within(widths).getByText('2')).toBeTruthy();
     expect(within(widths).getByText('1')).toBeTruthy();
+  });
+
+  it('keeps block area edits in local rows state seeded from the model', async () => {
+    const user = userEvent.setup();
+    render(
+      <AreaCalculatorTab
+        model={{
+          ...emptyModel,
+          blockRows: [
+            {
+              id: 'row-1',
+              blockMarkSequenceNo: 1,
+              markLabel: '75/1AD',
+              source: 'MANUAL',
+              startingAreaHa: '',
+              warnings: [],
+            },
+          ],
+        }}
+      />,
+    );
+
+    const input = screen.getByRole('textbox', { name: 'Starting area from FTA (ha)' });
+    await user.type(input, '3.5');
+
+    expect((input as HTMLInputElement).value).toBe('3.5');
   });
 });
