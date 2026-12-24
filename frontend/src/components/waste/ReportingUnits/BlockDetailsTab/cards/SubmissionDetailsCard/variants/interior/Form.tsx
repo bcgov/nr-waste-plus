@@ -24,6 +24,7 @@ export const InteriorSubmissionDetailsFormView = ({
   becZones,
   becSubzoneVariants,
   districtAverageCriteria,
+  districtAverageCriteriaLoading,
   onAddSecondaryTimberMark,
   onAddRoadPermitTimberMark,
 }: FormViewProps) => {
@@ -119,6 +120,7 @@ export const InteriorSubmissionDetailsFormView = ({
             form={form}
             id="interior-district-average-criteria"
             options={districtAverageCriteria}
+            isLoading={districtAverageCriteriaLoading}
           />
         </Grid>
       </form>

@@ -26,6 +26,11 @@ import java.util.List;
  * @param roadPermitTimberMarks road permit timber marks associated with the block
  * @param wasteAssessmentAreaSummary precomputed waste assessment area summary for the block
  * @param districtAverageVolumesSummary precomputed district average volumes summary for the block
+ * @param licenseNumber forest licence (file) number from the primary block mark; null when no
+ *     primary mark carries one
+ * @param cuttingPermit cutting permit identifier from the primary block mark; null when
+ *     unavailable
+ * @param timberMark timber mark identifier from the primary block mark; null when unavailable
  */
 public record BlockResponseDto(
     Long id,
@@ -42,7 +47,10 @@ public record BlockResponseDto(
     List<BlockMarkDto> secondaryTimberMarks,
     List<BlockMarkDto> roadPermitTimberMarks,
     WasteAssessmentAreaSummaryDto wasteAssessmentAreaSummary,
-    DistrictAverageVolumesSummaryDto districtAverageVolumesSummary) {
+    DistrictAverageVolumesSummaryDto districtAverageVolumesSummary,
+    String licenseNumber,
+    String cuttingPermit,
+    String timberMark) {
 
   /** Returns a copy of this DTO with an updated lifecycle state. */
   public BlockResponseDto withState(String newState) {
@@ -61,7 +69,10 @@ public record BlockResponseDto(
         secondaryTimberMarks,
         roadPermitTimberMarks,
         wasteAssessmentAreaSummary,
-        districtAverageVolumesSummary);
+        districtAverageVolumesSummary,
+        licenseNumber,
+        cuttingPermit,
+        timberMark);
   }
 
   /** Canonical constructor ensuring mark lists are never null. */
@@ -70,6 +81,44 @@ public record BlockResponseDto(
         secondaryTimberMarks == null ? List.of() : List.copyOf(secondaryTimberMarks);
     roadPermitTimberMarks =
         roadPermitTimberMarks == null ? List.of() : List.copyOf(roadPermitTimberMarks);
+  }
+
+  /** Backward-compatible constructor without the primary-mark identity fields. */
+  public BlockResponseDto(
+      Long id,
+      Long reportingUnitId,
+      String blockType,
+      String state,
+      boolean draft,
+      LocalDate plcDate,
+      Long version,
+      Long revision,
+      boolean isLegacy,
+      Instant createdAt,
+      Instant updatedAt,
+      List<BlockMarkDto> secondaryTimberMarks,
+      List<BlockMarkDto> roadPermitTimberMarks,
+      WasteAssessmentAreaSummaryDto wasteAssessmentAreaSummary,
+      DistrictAverageVolumesSummaryDto districtAverageVolumesSummary) {
+    this(
+        id,
+        reportingUnitId,
+        blockType,
+        state,
+        draft,
+        plcDate,
+        version,
+        revision,
+        isLegacy,
+        createdAt,
+        updatedAt,
+        secondaryTimberMarks,
+        roadPermitTimberMarks,
+        wasteAssessmentAreaSummary,
+        districtAverageVolumesSummary,
+        null,
+        null,
+        null);
   }
 
   /** Backward-compatible constructor without timber mark payload or summaries. */

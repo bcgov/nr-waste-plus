@@ -589,6 +589,102 @@ class BlockServiceTest {
   }
 
   @Test
+  @DisplayName("getBlockDetails exposes licence, cutting permit and timber mark from the primary mark")
+  void getBlockDetails_whenPostgresPrimaryMarkHasIdentifiers_returnsMarkIdentityFields() {
+    when(reportingUnitRepository.findByIdAndDeletedFalse(RU_ID))
+        .thenReturn(Optional.of(reportingUnit));
+
+    BlockEntity block = new BlockEntity();
+    block.setId(BLOCK_ID);
+    block.setReportingUnitId(RU_ID);
+    when(blockRepository.findByIdAndReportingUnitIdAndDeletedFalse(BLOCK_ID, RU_ID))
+        .thenReturn(Optional.of(block));
+
+    var mapped =
+        new ca.bc.gov.nrs.hrs.dto.block.BlockResponseDto(
+            BLOCK_ID, RU_ID, "DISTRICT_AVERAGE", "DRAFT", true, null, 0L, 0L, false, null, null);
+    when(blockMapper.toResponseDto(block)).thenReturn(mapped);
+
+    BlockMarkEntity primary = new BlockMarkEntity();
+    primary.setId(5L);
+    primary.setBlockId(BLOCK_ID);
+    primary.setMarkType("PRIMARY");
+    primary.setSequenceNo(1);
+    primary.setMark("75/1AD");
+    primary.setForestFileId("A00123");
+    primary.setCuttingPermitId("75");
+    primary.setTimberMark("75/1AD");
+    when(blockMarkRepository.findByBlockIdAndMarkTypeAndDeletedFalseOrderBySequenceNo(
+            BLOCK_ID, "PRIMARY"))
+        .thenReturn(List.of(primary));
+    when(blockMarkRepository.findByBlockIdAndMarkTypeAndDeletedFalseOrderBySequenceNo(
+            BLOCK_ID, "SECONDARY"))
+        .thenReturn(List.of());
+    when(blockMarkRepository.findByBlockIdAndMarkTypeAndDeletedFalseOrderBySequenceNo(
+            BLOCK_ID, "ROAD_PERMIT"))
+        .thenReturn(List.of());
+
+    var result = blockService.getBlockDetails(RU_ID, BLOCK_ID, idirJwt);
+
+    assertThat(result.licenseNumber()).isEqualTo("A00123");
+    assertThat(result.cuttingPermit()).isEqualTo("75");
+    assertThat(result.timberMark()).isEqualTo("75/1AD");
+  }
+
+  @Test
+  @DisplayName("getBlockDetails exposes licence, cutting permit and timber mark from the legacy row")
+  void getBlockDetails_whenLegacyRowHasIdentifiers_returnsMarkIdentityFields() {
+    when(reportingUnitRepository.findByIdAndDeletedFalse(RU_ID)).thenReturn(Optional.empty());
+    when(legacyApiProvider.getReportingUnitDetails(RU_ID))
+        .thenReturn(
+            new ca.bc.gov.nrs.hrs.dto.reportingunit.ReportingUnitLegacyDetailsDto(
+                CLIENT_NUMBER,
+                "00",
+                new ca.bc.gov.nrs.hrs.dto.base.CodeDescriptionDto("AVG", "Average"),
+                new ca.bc.gov.nrs.hrs.dto.base.CodeDescriptionDto("DND", "Nadina")));
+
+    var legacyRow =
+        new ca.bc.gov.nrs.hrs.dto.block.BlockListItemDto(
+            BLOCK_ID,
+            "A00123",
+            "75",
+            "CUT",
+            "75/1AD",
+            null,
+            null,
+            "sub",
+            new ca.bc.gov.nrs.hrs.dto.block.BlockListItemDto.Status("DFT", "Draft"),
+            null,
+            null);
+    when(legacyApiProvider.getReportingUnitBlocksStrict(RU_ID)).thenReturn(List.of(legacyRow));
+    when(legacyApiProvider.getSearchExpanded(RU_ID, BLOCK_ID))
+        .thenReturn(
+            new ca.bc.gov.nrs.hrs.dto.search.ReportingUnitSearchExpandedDto(
+                BLOCK_ID,
+                null,
+                null,
+                null,
+                false,
+                false,
+                null,
+                List.of(),
+                0.0,
+                0.0,
+                null,
+                null,
+                null,
+                0L,
+                0L));
+
+    var result = blockService.getBlockDetails(RU_ID, BLOCK_ID, idirJwt);
+
+    assertThat(result.isLegacy()).isTrue();
+    assertThat(result.licenseNumber()).isEqualTo("A00123");
+    assertThat(result.cuttingPermit()).isEqualTo("75");
+    assertThat(result.timberMark()).isEqualTo("75/1AD");
+  }
+
+  @Test
   @DisplayName("getBlockDetails returns legacy block with default plcDate when no stored value exists")
   void getBlockDetails_whenLegacyBlockMissingPlcDate_returnsDefaultPlcDate() {
     blockService.setClock(Clock.fixed(Instant.parse("2026-11-17T12:00:00Z"), ZoneOffset.UTC));

@@ -1,8 +1,14 @@
 @use '@carbon/react/scss/spacing' as *;
 @use '@carbon/react/scss/breakpoint' as *;
+@use '@carbon/type';
 @use '@carbon/styles/scss/components/tabs';
 @use '@carbon/styles/scss/components/progress-indicator';
 @use '../../styles/page-shell' as shell;
+
+// Dispersed-retention row geometry from Figma 161:18722.
+$rublock-toggle-inline-size: 11.625rem;
+$rublock-pct-inline-size: 12.625rem;
+$rublock-explanation-inline-size: 45.6875rem;
 
 // Page layout for /reporting-units/$ruId/$blockId (Figma 161:29613).
 .rublock-column {
@@ -12,8 +18,23 @@
 
   &__summary,
   &__progress {
-    // Summary card → page actions gap.
+    // Summary card → page actions gap. Figma places the next card 2rem after
+    // the progress row; $spacing-07 is the Carbon token for 2rem.
     margin-bottom: $spacing-07;
+  }
+
+  &__progress {
+    // Rendered as a real heading element, not CSS `content`, so assistive
+    // tech and text search can reach it.
+    .rublock-column__progress-title {
+      @include type.type-style('heading-03');
+      margin: 0 0 $spacing-07;
+    }
+
+    .cds--progress {
+      align-items: center;
+      min-height: 3.75rem;
+    }
   }
 
   &__progress .cds--progress-step {
@@ -42,4 +63,43 @@
   display: flex;
   flex-wrap: wrap;
   gap: $spacing-05 $spacing-06;
+}
+
+// Dispersed-retention row — Figma node 161:18722. Carbon sizes the text area
+// to its intrinsic `cols` width, so these ids are pinned to the handoff
+// geometry while neighbouring field rows keep their normal Carbon sizing.
+.cds--toggle:has(#interior-dispersed-retention),
+.cds--toggle:has(#coast-dispersed-retention) {
+  inline-size: $rublock-toggle-inline-size;
+  max-inline-size: $rublock-toggle-inline-size;
+}
+
+.cds--form-item:has(#interior-dispersed-retention-percentage),
+.cds--form-item:has(#coast-dispersed-retention-percentage) {
+  inline-size: $rublock-pct-inline-size;
+  max-inline-size: $rublock-pct-inline-size;
+
+  @include breakpoint-up(lg) {
+    // Aligns the field with the handoff x-position so both field-to-field
+    // gaps resolve to 2rem without touching grid component props.
+    margin-inline-start: -$spacing-03;
+  }
+}
+
+.cds--form-item:has(#interior-dispersed-retention-explanation),
+.cds--form-item:has(#coast-dispersed-retention-explanation) {
+  inline-size: 100%;
+  max-inline-size: $rublock-explanation-inline-size;
+
+  .cds--text-area__wrapper {
+    inline-size: 100%;
+    max-inline-size: $rublock-explanation-inline-size;
+    block-size: 4rem;
+  }
+
+  .cds--text-area {
+    inline-size: 100%;
+    max-inline-size: $rublock-explanation-inline-size;
+    block-size: 100%;
+  }
 }

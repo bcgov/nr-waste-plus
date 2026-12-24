@@ -107,3 +107,18 @@ When("I toggle the {string} switch off", async ({ page }, label: string) => {
 Then("no switch should be visible", async ({ page }) => {
   await expect(page.getByRole("switch")).toHaveCount(0);
 });
+
+Then("the {string} checkbox should be required", async ({ page }, name: string) => {
+  await expect(page.getByRole("checkbox", { name })).toHaveAttribute("required", "");
+});
+
+Then("I check the {string} checkbox", async ({ page }, name: string) => {
+  const checkbox = page.getByRole("checkbox", { name });
+  await expect(checkbox).toBeVisible();
+  // Carbon's decorative label covers the checkbox; force is deliberate.
+  await checkbox.check({ force: true });
+});
+
+Then("the {string} checkbox should be checked", async ({ page }, name: string) => {
+  await expect(page.getByRole("checkbox", { name })).toBeChecked();
+});

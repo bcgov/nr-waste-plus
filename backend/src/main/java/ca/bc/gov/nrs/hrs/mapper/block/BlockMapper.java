@@ -41,6 +41,9 @@ public interface BlockMapper {
   @Mapping(target = "roadPermitTimberMarks", expression = "java(java.util.List.of())")
   @Mapping(target = "wasteAssessmentAreaSummary", expression = "java(null)")
   @Mapping(target = "districtAverageVolumesSummary", expression = "java(null)")
+  @Mapping(target = "licenseNumber", ignore = true)
+  @Mapping(target = "cuttingPermit", ignore = true)
+  @Mapping(target = "timberMark", ignore = true)
   BlockResponseDto toResponseDto(BlockEntity entity);
 
   /** Maps a create payload to a new entity. */

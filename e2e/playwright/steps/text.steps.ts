@@ -43,3 +43,33 @@ Then("the {string} tab should be selected", async ({ page }, tabName: string) =>
     "true",
   );
 });
+
+Then(
+  "the {string} field should show {string}",
+  async ({ page }, label: string, value: string) => {
+    // Carbon's readonly <dt> carries the label in aria-label, but the
+    // accessible "term" role does not expose it as a queryable name.
+    const term = page.getByRole("term").filter({ hasText: label }).first();
+    await expect(term.locator("..").getByRole("definition")).toHaveText(value);
+  },
+);
+
+Then(
+  "the {string} table row {string} should contain {string}",
+  async ({ page }, table: string, row: string, value: string) => {
+    const summaryTable = page.getByRole("table", { name: table });
+    // Page-rooted `has` locator: a table-rooted one would look for a nested
+    // table inside the row and never match.
+    const rows = summaryTable
+      .getByRole("row")
+      .filter({ has: page.getByRole("cell", { name: row }) });
+    await expect(rows.first()).toContainText(value);
+  },
+);
+
+Then(
+  "the validation message {string} should be visible",
+  async ({ page }, message: string) => {
+    await expect(page.getByText(message, { exact: true }).first()).toBeVisible();
+  },
+);

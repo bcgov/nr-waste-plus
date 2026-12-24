@@ -1,5 +1,8 @@
+import nodePath from "node:path";
+
 import { expect, type APIResponse, type Route } from "@playwright/test";
 
+import { baseURL } from "../env.ts";
 import { Given, Then, When } from "../fixtures";
 import { appReady } from "../fixtures/app-ready.ts";
 import { connectionBudget } from "../fixtures/connection-budget.ts";
@@ -129,3 +132,25 @@ Given(
     });
   },
 );
+
+/**
+ * Generic response stub. Fixture paths are relative to the repository root so
+ * the same phrase works for any endpoint or feature.
+ */
+Given(
+  "the API for {string} returns the JSON fixture {string}",
+  async ({ page }, urlPattern: string, fixture: string) => {
+    await page.route(urlPattern, (route) =>
+      route.fulfill({
+        status: 200,
+        contentType: "application/json",
+        path: nodePath.resolve(process.cwd(), "..", fixture),
+      }),
+    );
+  },
+);
+
+Then("I should be on {string}", async ({ page }, url: string) => {
+  // toHaveURL accepts a string or RegExp, not a URL object.
+  await expect(page).toHaveURL(new URL(url, baseURL).toString());
+});
