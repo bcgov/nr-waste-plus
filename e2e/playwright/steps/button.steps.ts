@@ -34,7 +34,7 @@ const selectPreferenceOption = async (
   }
 };
 
-// Cypress' findButton accepts both buttons and links; the ordered locator probe
+// Button lookup accepts both buttons and links; the ordered locator probe
 // in support/locators.ts keeps that contract without force clicks or sleeps.
 When(
   "I click on the {string} button",
@@ -71,7 +71,7 @@ When("I select the client {string}", async ({ page }, clientNumber: string) => {
 
 When("I select the district {string}", async ({ page }, districtName: string) => {
   // The district name lives on the <li aria-label>, while the button's own
-  // accessible name also carries "ID <code>", so scope by the Cypress selector.
+  // accessible name also carries "ID <code>", so scope by the aria-label selector.
   const district = page
     .getByTestId("header-panel")
     .locator(`li[aria-label=${JSON.stringify(districtName)}] button`);
@@ -138,8 +138,8 @@ When("I search", async ({ page }) => {
       response.request().method() === "GET",
     { timeout: 15_000 },
   );
-  // The advanced modal covers the page's Search button. Cypress force-clicked
-  // through the overlay; Playwright uses the modal's own Search button instead.
+  // The advanced modal covers the page's Search button, so a plain click on it
+  // would be intercepted; Playwright uses the modal's own Search button.
   // TODO(a11y-name): the modal button has no unique role name beyond "Search".
   const modalSearch = page.locator("#as-modal-search-button-most");
   const target = (await modalSearch.isVisible()) ? modalSearch : await button(page, "Search");

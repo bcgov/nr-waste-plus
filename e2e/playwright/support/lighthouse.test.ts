@@ -88,7 +88,7 @@ test("parseTiming covers ms, s and bare numbers", () => {
   assert.equal(pure.parseTiming(0.1), 0.1);
 });
 
-test("metric taxonomy and severity mirror the Cypress mapping", () => {
+test("metric taxonomy and severity mirror the frozen mapping", () => {
   assert.equal(pure.normalizeMetricKey("ttfb"), "server-response-time");
   assert.equal(pure.normalizeMetricKey(" LCP "), "largest-contentful-paint");
   assert.equal(pure.normalizeMetricKey("cls"), "cumulative-layout-shift");

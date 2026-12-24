@@ -53,7 +53,7 @@ export function propertyFromToken(tokenName: string, currentToken: string): stri
   return currentToken;
 }
 
-/** Cypress tried `--cds-<token>-<property>` before the base `--cds-<token>`. */
+/** Try `--cds-<token>-<property>` before the base `--cds-<token>`. */
 export function pickTokenVar(
   baseVar: string,
   property: string,
@@ -343,7 +343,7 @@ export const LAYOUT_PROPERTIES: readonly CssProperty[] = [
   "width", "height", "min-width", "min-height", "max-width", "max-height",
 ];
 
-/** Properties a token's CSS variable supplies, with the Cypress fallback order. */
+/** Properties a token's CSS variable supplies, in the fallback order. */
 export async function tokenVarForProperty(
   page: Page,
   tokenName: string,

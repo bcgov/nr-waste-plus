@@ -156,7 +156,7 @@ test("formatGeneratedAt derives UTC from the supplied timestamp only", () => {
   assert.equal(formatGeneratedAt("bad timestamp"), "—");
 });
 
-test("formatTiming keeps the Cypress millisecond and second split", () => {
+test("formatTiming keeps the millisecond and second split", () => {
   assert.equal(formatTiming(null), "N/A");
   assert.equal(formatTiming(undefined), "N/A");
   assert.equal(formatTiming(0.2), "200ms");

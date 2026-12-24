@@ -77,7 +77,7 @@ test("heading hierarchy accepts equal and descending levels", () => {
   assert.equal(headingHierarchyError(["H1", "H2", "H2", "H3"], "main"), null);
 });
 
-test("heading hierarchy reports skips with the Cypress message", () => {
+test("heading hierarchy reports skips with the formatted message", () => {
   assert.equal(
     headingHierarchyError(["H1", "H3"], "main"),
     'Invalid heading order in region "main": h3 appears after h1.',

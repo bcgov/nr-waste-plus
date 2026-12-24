@@ -92,7 +92,7 @@ let backendOriginCache: string | undefined;
 
 /**
  * The backend is not proxied through the frontend origin, so its hostname is
- * read from the deploy-time runtime config (see logins.hooks.ts in Cypress).
+ * read from the runtime config the deployment injects.
  */
 export async function resolveBackendOrigin(request: APIRequestContext): Promise<string> {
   if (backendOriginCache) return backendOriginCache;
