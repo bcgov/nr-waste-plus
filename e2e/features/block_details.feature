@@ -91,7 +91,8 @@ Feature: Reporting Unit Block Details
     When I visit "/reporting-units/468/12"
     And I click on the "Go to area calculator" button
     Then the "Area calculator" tab should be selected
-    And I can read "Area calculator content"
+    And I can read "Area calculator"
+    And I can read "Block area"
 
   @loginAsIDIR
   Scenario: The volume details button selects the waste volumes tab

@@ -266,6 +266,7 @@ describe('ReportingUnitBlockDetailsPage', () => {
       mockQuery({ data: defaultData, isFetching: true });
       await renderPage();
 
+      // eslint-disable-next-line testing-library/no-node-access -- Carbon skeleton exposes no queryable role
       expect(document.querySelector('.cds--skeleton')).toBeTruthy();
     });
   });
@@ -470,6 +471,23 @@ describe('ReportingUnitBlockDetailsPage', () => {
       expect(screen.getByLabelText('Submission details')).toBeTruthy();
       expect(screen.getByRole('tab', { name: 'Block details' })).toBeTruthy();
     });
+
+    it('shouldRenderAreaCalculatorInReadOnlyMode_whenBlockIsSubmittedEvenIfDraft', async () => {
+      const user = userEvent.setup();
+      mockBlockQuery({ data: { ...defaultBlockData, state: 'SUBMITTED', draft: true } });
+      await renderPage();
+
+      await user.click(screen.getByRole('button', { name: 'Go to area calculator' }));
+
+      // Carbon mounts every TabPanel and only hides the inactive ones, so a
+      // global text query would pass even when the panel is hidden. getByRole
+      // ignores hidden panels; scoping to the visible one proves the tab is
+      // actually shown and renders read-only mode for a SUBMITTED block.
+      const areaPanel = screen.getByRole('tabpanel', { name: 'Area calculator' });
+      expect(areaPanel.hasAttribute('hidden')).toBe(false);
+      expect(within(areaPanel).getByText('Read only')).toBeTruthy();
+      expect(within(areaPanel).queryByText('Editable')).toBeNull();
+    });
   });
 
   describe('block details tab navigation (S7)', () => {
@@ -481,7 +499,7 @@ describe('ReportingUnitBlockDetailsPage', () => {
       expect(
         screen.getByRole('tab', { name: 'Area calculator' }).getAttribute('aria-selected'),
       ).toBe('true');
-      expect(screen.getByText('Area calculator content')).toBeTruthy();
+      expect(screen.getByRole('heading', { level: 2, name: 'Area calculator' })).toBeTruthy();
 
       await user.click(screen.getByRole('tab', { name: 'Block details' }));
       await user.click(screen.getByRole('button', { name: 'View volume details' }));
@@ -653,7 +671,11 @@ describe('ReportingUnitBlockDetailsPage', () => {
       // The supplied method resolves through the derived options instead of
       // rendering as an empty "Select one" dropdown.
       expect(screen.getByText('Ground Skid')).toBeTruthy();
-      expect(screen.getByText('TM-SEC')).toBeTruthy();
+      expect(
+        within(screen.getByRole('region', { name: 'Waste assessment area summary' })).getByText(
+          'TM-SEC',
+        ),
+      ).toBeTruthy();
 
       // Totals pass through exactly as supplied.
       const volumesCard = screen.getByRole('region', {

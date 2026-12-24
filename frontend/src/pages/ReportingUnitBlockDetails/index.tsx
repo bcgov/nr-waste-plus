@@ -20,6 +20,9 @@ import PageTitle from '@/components/core/PageTitle';
 import LegacyDataTag from '@/components/core/Tags/LegacyDataTag';
 import TagWrapper from '@/components/core/Tags/TagWrapper';
 import UnderConstructionTag from '@/components/core/Tags/UnderConstructionTag';
+import AreaCalculatorTab, {
+  buildAreaCalculatorModel,
+} from '@/components/waste/ReportingUnits/AreaCalculatorTab';
 import BlockDetailsSkeleton from '@/components/waste/ReportingUnits/BlockDetailsSkeleton';
 import BlockDetailsSummary from '@/components/waste/ReportingUnits/BlockDetailsSummary';
 import BlockDetailsTab from '@/components/waste/ReportingUnits/BlockDetailsTab';
@@ -373,7 +376,9 @@ const ReportingUnitBlockDetailsPage: FC = () => {
                 onNavigateTab={setSelectedTabIndex}
               />
             </TabPanel>
-            <TabPanel>Area calculator content</TabPanel>
+            <TabPanel>
+              <AreaCalculatorTab key={blockKey} model={buildAreaCalculatorModel(blockData)} />
+            </TabPanel>
             <TabPanel>Waste volumes content</TabPanel>
             <TabPanel>Attachments content</TabPanel>
             <TabPanel>Endorsement content</TabPanel>

@@ -1,0 +1,92 @@
+@use '@carbon/react/scss/spacing' as *;
+@use '@carbon/react/scss/theme' as *;
+@use '@carbon/react/scss/type';
+
+.area-calculator-tab {
+  display: flex;
+  flex-direction: column;
+  gap: $spacing-06;
+
+  &__header {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-05;
+    justify-content: space-between;
+  }
+
+  &__title {
+    @include type.type-style('heading-03');
+    margin: 0;
+  }
+
+  &__section {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-03;
+  }
+
+  &__section-title {
+    @include type.type-style('heading-04');
+    margin: 0;
+  }
+
+  &__empty {
+    @include type.type-style('body-01');
+    color: $text-secondary;
+    margin: 0;
+  }
+
+  &__rows {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-02;
+    list-style: none;
+    margin: 0;
+    padding: 0;
+  }
+
+  &__row {
+    align-items: baseline;
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-03;
+  }
+
+  &__row-label {
+    @include type.type-style('body-compact-01');
+    font-weight: 600;
+  }
+
+  &__row-value {
+    @include type.type-style('body-compact-01');
+  }
+
+  &__warning {
+    @include type.type-style('label-01');
+    color: $text-error;
+  }
+
+  &__widths {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-02;
+    margin: 0;
+  }
+
+  &__width {
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-03;
+    justify-content: space-between;
+
+    dt {
+      @include type.type-style('body-compact-01');
+    }
+
+    dd {
+      @include type.type-style('body-compact-01');
+      margin: 0;
+    }
+  }
+}

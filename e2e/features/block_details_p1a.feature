@@ -66,7 +66,8 @@ Feature: Reporting Unit Block Details — P1a reference scenarios
     Then I can read "I hereby certify that none of the above conditions apply to this block"
     When I click on the "Go to area calculator" button
     Then the "Area calculator" tab should be selected
-    And I can read "Area calculator content"
+    And I can read "Area calculator"
+    And I can read "Block area"
     When I visit "/reporting-units/1000000001/12"
     And I click on the "View volume details" button
     Then the "Waste volumes" tab should be selected
