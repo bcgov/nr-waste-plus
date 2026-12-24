@@ -70,7 +70,7 @@ const AREA_FIELDS: readonly AreaField[] = [
  * @param value - Area value exactly as typed.
  * @returns Invalid text when the value is invalid; `undefined` when valid or empty.
  */
-const getAreaInvalidText = (value: string): string | undefined => {
+export const getAreaInvalidText = (value: string): string | undefined => {
   const trimmed = value.trim();
 
   if (trimmed === '') {

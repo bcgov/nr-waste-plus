@@ -26,8 +26,21 @@
     gap: $spacing-03;
   }
 
+  &__section-header {
+    align-items: center;
+    display: flex;
+    flex-wrap: wrap;
+    gap: $spacing-03;
+  }
+
   &__section-title {
     @include type.type-style('heading-04');
+    margin: 0;
+  }
+
+  &__helper {
+    @include type.type-style('body-01');
+    color: $text-secondary;
     margin: 0;
   }
 
