@@ -41,6 +41,11 @@ const MFA_STUCK_MESSAGE =
 // and 60 s app redirect; 300 s cannot cover them.
 const IDIR_SETUP_TIMEOUT_MS = 360_000;
 
+// Window for the interstitials between MFA and the app redirect. Named because
+// the failure text used to hard-code "120 s" after this budget had already been
+// raised, which sent a triage down a window that no longer existed.
+const POST_MFA_BUDGET_MS = 180_000;
+
 /** Records a reached IdP/app stage in the report without touching secret values. */
 const reached = async (stage: string, action: () => Promise<void>): Promise<void> => {
   test.info().annotations.push({ type: "auth-stage", description: stage });
@@ -132,7 +137,7 @@ const finishPostMfaPrompts = async (page: Page, user: string): Promise<void> => 
   const accountTile = page.getByText(new RegExp(`^${escaped}`, "i")).first();
   const staySignedIn = page.locator('input#idBtn_Back, input[value="No"]').first();
 
-  const deadline = Date.now() + 180_000;
+  const deadline = Date.now() + POST_MFA_BUDGET_MS;
   let reloadsLeft = 2;
   let parkedSince = 0;
   while (Date.now() < deadline) {
@@ -170,7 +175,7 @@ const finishPostMfaPrompts = async (page: Page, user: string): Promise<void> => 
     await page.waitForTimeout(500); // post-MFA interstitial poll (guide §1.2)
   }
   throw new Error(
-    `Entra post-MFA prompts did not resolve within 120 s (last page: ${new URL(page.url()).pathname}).`,
+    `Entra post-MFA prompts did not resolve within ${POST_MFA_BUDGET_MS / 1000} s (last page: ${new URL(page.url()).pathname}).`,
   );
 };
 
