@@ -51,10 +51,14 @@ class SearchControllerReportingUnitIntegrationTest
         )
         .andExpect(status().isOk())
         .andExpect(content().contentType(CONTENT_TYPE_JSON))
-        .andExpect(jsonPath("$.content[0].ruNumber").value(879))
-        .andExpect(jsonPath("$.content[0].client.code").value("00001271"))
+        // The endpoint declares @PageableDefault(sort = "lastUpdated", direction = DESC),
+        // so the leading row is the most recently updated reporting unit rather than the
+        // lowest number. This branch adds RU 37561 (update_timestamp 2026-03-04 13:52:34),
+        // the newest in the fixture, which displaces the previous leader.
+        .andExpect(jsonPath("$.content[0].ruNumber").value(37561))
+        .andExpect(jsonPath("$.content[0].client.code").value("00014623"))
         .andExpect(jsonPath("$.page.size").value(10))
-        .andExpect(jsonPath("$.page.totalElements").value(181))
+        .andExpect(jsonPath("$.page.totalElements").value(186))
         .andReturn();
   }
 
@@ -72,10 +76,10 @@ class SearchControllerReportingUnitIntegrationTest
         )
         .andExpect(status().isOk())
         .andExpect(content().contentType(CONTENT_TYPE_JSON))
-        .andExpect(jsonPath("$.content[0].ruNumber").value(879))
-        .andExpect(jsonPath("$.content[0].client.code").value("00001271"))
+        .andExpect(jsonPath("$.content[0].ruNumber").value(37561))
+        .andExpect(jsonPath("$.content[0].client.code").value("00014623"))
         .andExpect(jsonPath("$.page.size").value(10))
-        .andExpect(jsonPath("$.page.totalElements").value(181))
+        .andExpect(jsonPath("$.page.totalElements").value(186))
         .andReturn();
   }
 
@@ -296,7 +300,9 @@ class SearchControllerReportingUnitIntegrationTest
                 .accept(CONTENT_TYPE_JSON))
         .andExpect(status().isOk())
         .andExpect(content().contentType(CONTENT_TYPE_JSON))
-        .andExpect(jsonPath("$.page.totalElements").value(Matchers.equalTo(57)))
+        // 57 plus the five reporting units added by this branch, each of which pumps at
+        // least two timber marks for its assessment area and so qualifies as multi-mark.
+        .andExpect(jsonPath("$.page.totalElements").value(Matchers.equalTo(62)))
         .andReturn();
   }
 
