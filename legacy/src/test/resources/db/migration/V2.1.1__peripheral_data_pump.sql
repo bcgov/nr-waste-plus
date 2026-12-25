@@ -612,3 +612,78 @@ INSERT INTO CUT_BLOCK (CB_SKEY,HVA_SKEY,FOREST_FILE_ID,CUTTING_PERMIT_ID,TIMBER_
 INSERT INTO PROV_FOREST_USE (FOREST_FILE_ID,FILE_STATUS_ST,FILE_STATUS_DATE,FILE_TYPE_CODE,FOREST_REGION,BCTS_ORG_UNIT,SB_FUNDED_IND,DISTRICT_ADMIN_ZONE,MGMT_UNIT_TYPE,MGMT_UNIT_ID,REVISION_COUNT,ENTRY_USERID,ENTRY_TIMESTAMP,UPDATE_USERID,UPDATE_TIMESTAMP,FOREST_TENURE_GUID) VALUES
     ('A74505','HI',TIMESTAMP'2020-12-23 00:00:00','A01',1826,NULL,'N',NULL,'U','13',1,'IDIR\ITADORI',TIMESTAMP'2020-12-23 12:11:35','IDIR\ITADORI',TIMESTAMP'2020-12-23 12:13:24','B727AC3DE3394F28E0533A54228EA20D'),
     ('A74506','HI',TIMESTAMP'2020-12-23 00:00:00','A01',1826,NULL,'N',NULL,'U','13',2,'IDIR\ITADORI',TIMESTAMP'2020-12-23 12:16:47','IDIR\ITADORI',TIMESTAMP'2020-12-23 13:02:57','B727AC3DE3404F28E0533A54228EA20D');
+
+INSERT INTO PROV_FOREST_USE (forest_file_id,file_status_st,file_status_date,file_type_code,forest_region,bcts_org_unit,sb_funded_ind,district_admin_zone,mgmt_unit_type,mgmt_unit_id,revision_count,entry_userid,entry_timestamp,update_userid,update_timestamp,forest_tenure_guid) VALUES
+	 ('W1749','HI',TIMESTAMP'2013-11-04 00:00:00','A04',1823,NULL,'N',NULL,'F',NULL,7,'ROBIN',TIMESTAMP'1997-01-20 08:48:09','IDIR\FRANKY',TIMESTAMP'2019-03-06 15:51:11','b994a7ab28802408e05332b3228e5273');
+
+
+INSERT INTO PROV_FOREST_USE (forest_file_id,file_status_st,file_status_date,file_type_code,forest_region,bcts_org_unit,sb_funded_ind,district_admin_zone,mgmt_unit_type,mgmt_unit_id,revision_count,entry_userid,entry_timestamp,update_userid,update_timestamp,forest_tenure_guid) VALUES
+	 ('W0124','HI',TIMESTAMP'1992-12-02 00:00:00','A04',1823,NULL,'N',NULL,'F',NULL,8,'WICK',TIMESTAMP'1992-12-02 16:18:53','IDIR\FRANKY',TIMESTAMP'2019-05-24 14:30:16','b994a7ab25652408e05332b3228e5273');
+
+
+INSERT INTO PROV_FOREST_USE (forest_file_id,file_status_st,file_status_date,file_type_code,forest_region,bcts_org_unit,sb_funded_ind,district_admin_zone,mgmt_unit_type,mgmt_unit_id,revision_count,entry_userid,entry_timestamp,update_userid,update_timestamp,forest_tenure_guid) VALUES
+	 ('A18979','HI',TIMESTAMP'1991-12-12 00:00:00','A01',1831,NULL,'N',NULL,'U','09',6,'IGNIMUS',TIMESTAMP'1991-07-12 19:00:00','IDIR\KEITH',TIMESTAMP'2024-12-30 07:05:00','b994a7a71e3e2408e05332b3228e5273');
+
+
+INSERT INTO HAULING_AUTHORITY (timber_mark,forest_file_id,marking_method_code,marking_instrument_code,revision_count,entry_timestamp,update_userid,update_timestamp,entry_userid,hauling_authority_guid) VALUES
+	 ('WBFVR1','W1749','0','H',1,TIMESTAMP'2008-12-02 13:57:29','IDIR\BROOK',TIMESTAMP'2008-12-02 13:57:29','IDIR\BROOK','b994a770ad462408e05332b3228e5273');
+
+
+INSERT INTO HAULING_AUTHORITY (timber_mark,forest_file_id,marking_method_code,marking_instrument_code,revision_count,entry_timestamp,update_userid,update_timestamp,entry_userid,hauling_authority_guid) VALUES
+	 ('WBFVDD','W1749','S','H',8,TIMESTAMP'2013-11-14 10:34:04','IDIR\USOPP',TIMESTAMP'2022-03-25 15:51:02','BCEID\CHOPPER','b994a770ad452408e05332b3228e5273');
+
+
+INSERT INTO HAULING_AUTHORITY (timber_mark,forest_file_id,marking_method_code,marking_instrument_code,revision_count,entry_timestamp,update_userid,update_timestamp,entry_userid,hauling_authority_guid) VALUES
+	 ('WACFR1','W0124','0','H',1,TIMESTAMP'2007-11-23 02:12:18','BCEID\WINSTON',TIMESTAMP'2007-11-23 02:12:18','BCEID\WINSTON','b994a770a3d72408e05332b3228e5273');
+
+
+INSERT INTO HAULING_AUTHORITY (timber_mark,forest_file_id,marking_method_code,marking_instrument_code,revision_count,entry_timestamp,update_userid,update_timestamp,entry_userid,hauling_authority_guid) VALUES
+	 ('WACFHH','W0124','4','H',3,TIMESTAMP'2020-07-21 09:37:38','IDIR\CHARON',TIMESTAMP'2025-05-26 11:31:41','BCEID\SOFIA','b994a770a3d32408e05332b3228e5273');
+
+
+INSERT INTO HAULING_AUTHORITY (timber_mark,forest_file_id,marking_method_code,marking_instrument_code,revision_count,entry_timestamp,update_userid,update_timestamp,entry_userid,hauling_authority_guid) VALUES
+	 ('EY7458','A18979','4','H',1,TIMESTAMP'2025-05-13 05:19:00','IDIR\MORDECAI',TIMESTAMP'2025-06-23 14:17:36','BCEID\SHANKS','35046febe94e3573e06332b3228ee27d');
+
+
+INSERT INTO HAULING_AUTHORITY (timber_mark,forest_file_id,marking_method_code,marking_instrument_code,revision_count,entry_timestamp,update_userid,update_timestamp,entry_userid,hauling_authority_guid) VALUES
+	 ('EY70R1','A18979','0','H',1,TIMESTAMP'2007-07-17 08:57:42','IDIR\ACE',TIMESTAMP'2007-07-17 08:57:42','IDIR\ACE','b994a76e313c2408e05332b3228e5273');
+
+
+INSERT INTO HAULING_AUTHORITY (timber_mark,forest_file_id,marking_method_code,marking_instrument_code,revision_count,entry_timestamp,update_userid,update_timestamp,entry_userid,hauling_authority_guid) VALUES
+	 ('EY7460','A18979','4','H',2,TIMESTAMP'2025-06-09 06:27:10','IDIR\MORDECAI',TIMESTAMP'2025-06-23 15:03:41','BCEID\SHANKS','3724894c64cf725ae06332b3228eeec2');
+
+
+INSERT INTO HARVESTING_AUTHORITY (hva_skey,forest_file_id,cutting_permit_id,harvesting_authority_id,forest_district,district_admn_zone,geographic_district,mgmt_unit_id,mgmt_unit_type_code,licence_to_cut_code,harvest_type_code,harvest_auth_status_code,tenure_term,status_date,issue_date,expiry_date,extend_date,extend_count,harvest_auth_extend_reas_code,quota_type_code,crown_lands_region_code,salvage_type_code,cascade_split_code,catastrophic_ind,crown_granted_ind,cruise_based_ind,deciduous_ind,bcaa_folio_number,location,higher_level_plan_reference,harvest_area,retirement_date,revision_count,entry_userid,entry_timestamp,update_userid,update_timestamp,is_waste_assessment_required,is_cp_extensn_appl_fee_waived,is_cp_extension_appl_fee_paid,is_within_fibre_recovery_zone,harvesting_authority_guid) VALUES
+	 (635201,'W1749','DD',NULL,1823,'N1',1823,NULL,NULL,NULL,'G','HC',0,TIMESTAMP'2022-01-21 00:00:00',TIMESTAMP'2018-01-22 00:00:00',TIMESTAMP'2019-01-21 00:00:00',TIMESTAMP'2022-01-21 00:00:00',1,NULL,'A','7','SSS','E','Y','N','N','N',NULL,'BUCK CREEK',NULL,NULL,TIMESTAMP'2022-08-25 12:50:23',11,'BCEID\CHOPPER',TIMESTAMP'2013-11-14 10:34:04','IDIR\BMO',TIMESTAMP'2022-08-25 12:50:23','U','U','U','U','b9b090ae0976645ae05332b3228ea5a5');
+
+
+INSERT INTO HARVESTING_AUTHORITY (hva_skey,forest_file_id,cutting_permit_id,harvesting_authority_id,forest_district,district_admn_zone,geographic_district,mgmt_unit_id,mgmt_unit_type_code,licence_to_cut_code,harvest_type_code,harvest_auth_status_code,tenure_term,status_date,issue_date,expiry_date,extend_date,extend_count,harvest_auth_extend_reas_code,quota_type_code,crown_lands_region_code,salvage_type_code,cascade_split_code,catastrophic_ind,crown_granted_ind,cruise_based_ind,deciduous_ind,bcaa_folio_number,location,higher_level_plan_reference,harvest_area,retirement_date,revision_count,entry_userid,entry_timestamp,update_userid,update_timestamp,is_waste_assessment_required,is_cp_extensn_appl_fee_waived,is_cp_extension_appl_fee_paid,is_within_fibre_recovery_zone,harvesting_authority_guid) VALUES
+	 (782560,'W0124','HH',NULL,1823,'A',1823,NULL,NULL,NULL,'G','HC',48,TIMESTAMP'2024-12-08 00:00:00',TIMESTAMP'2020-12-09 00:00:00',TIMESTAMP'2024-12-08 00:00:00',NULL,0,NULL,'A',NULL,'SSS','E','N','N','N','N',NULL,'HH',NULL,NULL,TIMESTAMP'2025-05-26 11:31:43',6,'BCEID\SOFIA',TIMESTAMP'2020-07-21 09:37:38','IDIR\CHARON',TIMESTAMP'2025-05-26 11:31:43','U','U','U','N','b9b090ae6544645ae05332b3228ea5a5');
+
+
+INSERT INTO HARVESTING_AUTHORITY (hva_skey,forest_file_id,cutting_permit_id,harvesting_authority_id,forest_district,district_admn_zone,geographic_district,mgmt_unit_id,mgmt_unit_type_code,licence_to_cut_code,harvest_type_code,harvest_auth_status_code,tenure_term,status_date,issue_date,expiry_date,extend_date,extend_count,harvest_auth_extend_reas_code,quota_type_code,crown_lands_region_code,salvage_type_code,cascade_split_code,catastrophic_ind,crown_granted_ind,cruise_based_ind,deciduous_ind,bcaa_folio_number,location,higher_level_plan_reference,harvest_area,retirement_date,revision_count,entry_userid,entry_timestamp,update_userid,update_timestamp,is_waste_assessment_required,is_cp_extensn_appl_fee_waived,is_cp_extension_appl_fee_paid,is_within_fibre_recovery_zone,harvesting_authority_guid) VALUES
+	 (818689,'A18979','458',NULL,1831,'1',1831,'09','U',NULL,'G','HI',48,TIMESTAMP'2025-06-23 00:00:00',TIMESTAMP'2025-06-23 00:00:00',TIMESTAMP'2029-06-22 00:00:00',NULL,NULL,NULL,'A','4',NULL,'E','N','Y','N','N',NULL,'Pedley - Cochrane',NULL,NULL,NULL,2,'BCEID\SHANKS',TIMESTAMP'2025-05-13 05:19:00','LAW',TIMESTAMP'2025-07-08 15:03:06','U','U','U','N','35046febe9403573e06332b3228ee27d');
+
+
+INSERT INTO HARVESTING_AUTHORITY (hva_skey,forest_file_id,cutting_permit_id,harvesting_authority_id,forest_district,district_admn_zone,geographic_district,mgmt_unit_id,mgmt_unit_type_code,licence_to_cut_code,harvest_type_code,harvest_auth_status_code,tenure_term,status_date,issue_date,expiry_date,extend_date,extend_count,harvest_auth_extend_reas_code,quota_type_code,crown_lands_region_code,salvage_type_code,cascade_split_code,catastrophic_ind,crown_granted_ind,cruise_based_ind,deciduous_ind,bcaa_folio_number,location,higher_level_plan_reference,harvest_area,retirement_date,revision_count,entry_userid,entry_timestamp,update_userid,update_timestamp,is_waste_assessment_required,is_cp_extensn_appl_fee_waived,is_cp_extension_appl_fee_paid,is_within_fibre_recovery_zone,harvesting_authority_guid) VALUES
+	 (818987,'A18979','460',NULL,1831,'1',1831,'09','U',NULL,'G','HI',48,TIMESTAMP'2025-06-23 00:00:00',TIMESTAMP'2025-06-23 00:00:00',TIMESTAMP'2029-06-22 00:00:00',NULL,NULL,NULL,'A','4','WFC','E','N','Y','N','N',NULL,'Palliser - Fenwick',NULL,NULL,NULL,3,'BCEID\SHANKS',TIMESTAMP'2025-06-09 06:27:10','IDIR\MORDECAI',TIMESTAMP'2025-06-23 15:03:41','U','U','U','N','3724894c64b9725ae06332b3228eeec2');
+
+
+INSERT INTO CUT_BLOCK (cb_skey,hva_skey,forest_file_id,cutting_permit_id,timber_mark,cut_block_id,sp_exempt_ind,block_status_date,cut_block_description,cut_regulation_code,block_status_st,reforest_declare_type_code,revision_count,entry_userid,entry_timestamp,update_userid,update_timestamp,is_waste_assessment_required,cut_block_guid,fire_harvesting_reason_code,is_under_partition_order,reported_fire_date) VALUES
+	 (614166,635201,'W1749','DD','WBFVDD','1','N',TIMESTAMP'2022-02-09 10:44:15','SSS indicates WL 1 CP CL',NULL,'S',NULL,2,'BCEID\CHOPPER',TIMESTAMP'2013-11-14 10:34:06','BCEID\JINBE',TIMESTAMP'2022-02-09 10:44:15','U','b9b090a2429f645ae05332b3228ea5a5',NULL,NULL,NULL);
+
+
+INSERT INTO CUT_BLOCK (cb_skey,hva_skey,forest_file_id,cutting_permit_id,timber_mark,cut_block_id,sp_exempt_ind,block_status_date,cut_block_description,cut_regulation_code,block_status_st,reforest_declare_type_code,revision_count,entry_userid,entry_timestamp,update_userid,update_timestamp,is_waste_assessment_required,cut_block_guid,fire_harvesting_reason_code,is_under_partition_order,reported_fire_date) VALUES
+	 (827356,782560,'W0124','HH','WACFHH','1','Y',TIMESTAMP'2024-09-17 16:17:39',NULL,NULL,'S',NULL,5,'IDIR\FINN',TIMESTAMP'2023-03-30 11:01:06','BCEID\JINBE',TIMESTAMP'2024-09-17 16:17:39','Y','f82284cd529654cee05332b3228ed1f9',NULL,NULL,NULL);
+
+
+INSERT INTO CUT_BLOCK (cb_skey,hva_skey,forest_file_id,cutting_permit_id,timber_mark,cut_block_id,sp_exempt_ind,block_status_date,cut_block_description,cut_regulation_code,block_status_st,reforest_declare_type_code,revision_count,entry_userid,entry_timestamp,update_userid,update_timestamp,is_waste_assessment_required,cut_block_guid,fire_harvesting_reason_code,is_under_partition_order,reported_fire_date) VALUES
+	 (855154,818689,'A18979','458','EY7458','PED0125','N',TIMESTAMP'2025-11-10 10:21:57','I24',NULL,'LC',NULL,2,'BCEID\SHANKS',TIMESTAMP'2025-05-13 05:19:01','BCEID\BUGGY',TIMESTAMP'2025-11-10 10:21:57','Y','35046febe9443573e06332b3228ee27d',NULL,NULL,NULL);
+
+
+INSERT INTO CUT_BLOCK (cb_skey,hva_skey,forest_file_id,cutting_permit_id,timber_mark,cut_block_id,sp_exempt_ind,block_status_date,cut_block_description,cut_regulation_code,block_status_st,reforest_declare_type_code,revision_count,entry_userid,entry_timestamp,update_userid,update_timestamp,is_waste_assessment_required,cut_block_guid,fire_harvesting_reason_code,is_under_partition_order,reported_fire_date) VALUES
+	 (855158,818689,'A18979','458','EY7458','PED0127','N',TIMESTAMP'2025-11-10 10:42:37','I24',NULL,'LC',NULL,2,'BCEID\SHANKS',TIMESTAMP'2025-05-13 05:19:01','BCEID\BUGGY',TIMESTAMP'2025-11-10 10:42:37','Y','35046febe94c3573e06332b3228ee27d',NULL,NULL,NULL);
+
+
+INSERT INTO CUT_BLOCK (cb_skey,hva_skey,forest_file_id,cutting_permit_id,timber_mark,cut_block_id,sp_exempt_ind,block_status_date,cut_block_description,cut_regulation_code,block_status_st,reforest_declare_type_code,revision_count,entry_userid,entry_timestamp,update_userid,update_timestamp,is_waste_assessment_required,cut_block_guid,fire_harvesting_reason_code,is_under_partition_order,reported_fire_date) VALUES
+	 (855987,818987,'A18979','460','EY7460','FEN0081','N',TIMESTAMP'2025-11-07 15:11:47','I19',NULL,'LC',NULL,2,'BCEID\SHANKS',TIMESTAMP'2025-06-09 06:27:11','BCEID\BUGGY',TIMESTAMP'2025-11-07 15:11:47','Y','3724894c64cd725ae06332b3228eeec2',NULL,NULL,NULL);

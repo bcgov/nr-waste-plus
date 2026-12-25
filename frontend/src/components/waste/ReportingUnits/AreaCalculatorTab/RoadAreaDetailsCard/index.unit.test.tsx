@@ -1,11 +1,32 @@
+import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { render, screen } from '@testing-library/react';
-import userEvent from '@testing-library/user-event';
-import { useState } from 'react';
+import { type ReactElement } from 'react';
 import { describe, expect, it } from 'vitest';
+
+import { PreferenceProvider } from '@/context/preference/PreferenceProvider';
 
 import RoadAreaDetailsCard from './index';
 
 import type { RoadSectionRow, RoadWidths } from '../types';
+
+/**
+ * Renders the card inside the providers its table needs.
+ *
+ * `TableResource` reads the saved column set through `usePreference`, so the
+ * card cannot render without `PreferenceProvider`, which itself queries.
+ *
+ * @param ui - The card element.
+ * @returns The Testing Library render result.
+ */
+const renderCard = (ui: ReactElement) => {
+  const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
+
+  return render(
+    <QueryClientProvider client={queryClient}>
+      <PreferenceProvider>{ui}</PreferenceProvider>
+    </QueryClientProvider>,
+  );
+};
 
 /** Empty widths, meaning "not entered". */
 const EMPTY_WIDTHS: RoadWidths = {
@@ -15,40 +36,31 @@ const EMPTY_WIDTHS: RoadWidths = {
 };
 
 /**
- * Stateful wrapper so width edits round-trip through the callbacks.
+ * The card is display-only in this pass, so it holds no state: sections and
+ * widths both arrive as props (D-022 revised, plus the TableResource swap).
  *
- * @param props - Initial widths, mode and sections.
- * @returns The card wired to local state.
+ * @param props - Initial widths and sections.
+ * @returns The card.
  */
 const Harness = ({
   initialWidths = EMPTY_WIDTHS,
   initialSections = [],
-  mode = 'form',
 }: {
   initialWidths?: RoadWidths;
   initialSections?: RoadSectionRow[];
-  mode?: 'form' | 'read-only';
-}) => {
-  const [widths, setWidths] = useState(initialWidths);
-  const [sections, setSections] = useState(initialSections);
-
-  return (
-    <RoadAreaDetailsCard
-      sections={sections}
-      widths={widths}
-      mode={mode}
-      cuttingAuthorityOptions={[]}
-      onSectionsChange={setSections}
-      onWidthsChange={setWidths}
-    />
-  );
-};
+}) => (
+  <RoadAreaDetailsCard
+    sections={initialSections}
+    widths={initialWidths}
+    cuttingAuthorityOptions={[]}
+  />
+);
 
 describe('RoadAreaDetailsCard', () => {
   it('shouldRenderTheCapturedHeader_andHelperCopy', () => {
-    render(<Harness />);
+    renderCard(<Harness />);
 
-    expect(screen.getByRole('heading', { level: 3, name: 'Road area details' })).toBeTruthy();
+    expect(screen.getByRole('heading', { level: 2, name: 'Road area details' })).toBeTruthy();
     expect(
       screen.getByText(
         'Use the Road Lengths and Areas table to enter average road surface widths and section lengths',
@@ -57,57 +69,48 @@ describe('RoadAreaDetailsCard', () => {
   });
 
   it('shouldRenderTheRoadSectionsTable', () => {
-    render(<Harness />);
+    renderCard(<Harness />);
 
-    expect(screen.getByRole('table', { name: 'Road lengths and areas' })).toBeTruthy();
-    expect(screen.getByText('0 of 0 items')).toBeTruthy();
+    expect(screen.getByRole('heading', { name: 'Road lengths and areas' })).toBeTruthy();
+    // TableResource renders its empty section instead of a table when there are
+    // no rows, so there is no item range to assert here.
+    expect(screen.getByText('No results')).toBeTruthy();
   });
 
   describe('road widths', () => {
-    it('shouldRenderEditableInputs_inFormMode_andRoundTripEdits', async () => {
-      const user = userEvent.setup();
-      render(<Harness />);
-
-      const average = screen.getByRole('textbox', {
-        name: 'Average built road surface width (m)',
-      });
-      expect(
-        screen.getByRole('textbox', { name: 'Total external road RoW width (m)' }),
-      ).toBeTruthy();
-      expect(
-        screen.getByRole('textbox', {
-          name: 'Total internal road permit or other timbermark RoW width (m)',
-        }),
-      ).toBeTruthy();
-
-      await user.type(average, '4.5');
-
-      expect((average as HTMLInputElement).value).toBe('4.5');
-    });
-
-    it('shouldUpdateOnlyTheEditedWidth', async () => {
-      const user = userEvent.setup();
-      render(<Harness />);
-
-      const external = screen.getByRole('textbox', {
-        name: 'Total external road RoW width (m)',
-      });
-      await user.type(external, '2');
-
-      expect((external as HTMLInputElement).value).toBe('2');
-      expect(
-        (
-          screen.getByRole('textbox', {
-            name: 'Average built road surface width (m)',
-          }) as HTMLInputElement
-        ).value,
-      ).toBe('');
-    });
-
-    it('shouldRenderSummaries_inReadOnlyMode_withoutEditableControls', () => {
-      render(
+    it('shouldRenderReadOnlyWidths_inFormMode_becauseTheTableHasNoWidthColumn', () => {
+      renderCard(
         <Harness
-          mode="read-only"
+          initialWidths={{
+            averageBuiltRoadSurfaceWidthM: '5',
+            totalExternalRoadRowWidthM: '20',
+            totalInternalRoadPermitRowWidthM: '0',
+          }}
+        />,
+      );
+
+      // Figma 161:25109 shows all three as values and 161:25140 collects no
+      // width, so the card displays rather than accepts them. Scoped to the
+      // ReadonlyInput test ids because the pagination control also renders
+      // "10/20/30" option text.
+      expect(screen.getByText('Average built road surface width (m)')).toBeTruthy();
+      expect(
+        screen.getByTestId('card-item-content-road-width-averagebuiltroadsurfacewidthm')
+          .textContent,
+      ).toBe('5');
+      expect(
+        screen.getByTestId('card-item-content-road-width-totalexternalroadrowwidthm').textContent,
+      ).toBe('20');
+      expect(
+        screen.getByTestId('card-item-content-road-width-totalinternalroadpermitrowwidthm')
+          .textContent,
+      ).toBe('0');
+      expect(screen.queryByRole('textbox')).toBeNull();
+    });
+
+    it('shouldRenderThePlaceholder_forAnEmptyWidth_neverACoercedZero', () => {
+      renderCard(
+        <Harness
           initialWidths={{
             averageBuiltRoadSurfaceWidthM: '4.5',
             totalExternalRoadRowWidthM: '2',
