@@ -26,12 +26,15 @@ jobs:
   validate:
     name: Validate PR
     needs: [vars]
+    runs-on: ubuntu-26.04
     permissions:
+      contents: read
       pull-requests: write
-    uses: bcgov/quickstart-openshift-helpers/.github/workflows/.pr-validate.yml@a11ad3d1b9288fb40757c4314a62eb86ff227931 # v1.2.1
-    with:
-      markdown_links: |
-        Any successful deployments (not always required) will be available [here](https://${{ github.event.repository.name }}-${{ needs.vars.outputs.url }}-frontend.apps.silver.devops.gov.bc.ca/)
+    steps:
+      - uses: bcgov/actions/pr-validate@0517d370207236f6552f6967916985c9c8f3b30d # v1.1.0
+        with:
+          markdown: |
+            Any successful deployments (not always required) will be available [here](https://${{ github.event.repository.name }}-${{ needs.vars.outputs.url }}-frontend.apps.silver.devops.gov.bc.ca/)
 
   # ==========================================================================
   # WARNING: This job acts as the required merge gate for this workflow.
