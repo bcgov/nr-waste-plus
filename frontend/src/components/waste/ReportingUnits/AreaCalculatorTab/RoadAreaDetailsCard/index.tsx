@@ -1,4 +1,4 @@
-import { TextInput } from '@carbon/react';
+import { Column, Grid } from '@carbon/react';
 import { type FC } from 'react';
 
 import ReadonlyInput from '@/components/Form/ReadonlyInput';
@@ -8,7 +8,7 @@ import RoadSectionsTable from '../RoadSectionsTable';
 import './index.scss';
 
 import type { RoadSelectOption } from '../RoadSectionsTable';
-import type { AreaCalculatorModel, RoadSectionRow, RoadWidths } from '../types';
+import type { RoadSectionRow, RoadWidths } from '../types';
 
 /** One road width field and its captured design label. */
 type RoadWidthField = {
@@ -19,9 +19,11 @@ type RoadWidthField = {
 /**
  * Road width fields in captured design order (issue #1624).
  *
- * D-022: the widths render both ways - editable inputs in form mode and
- * summary values in read-only mode. Values stay numeric text; `''` means not
- * entered and is never coerced to `0`.
+ * D-022 revised 2026-12-23: Figma node `161:25109` shows all three as populated
+ * display values, and the table beneath them (`161:25140`) has no width column,
+ * so the card never accepts width input. They render read-only in both modes and
+ * arrive with the block payload. Values stay numeric text; `''` means not entered
+ * and is never coerced to `0`.
  */
 const ROAD_WIDTH_FIELDS: readonly RoadWidthField[] = [
   { key: 'averageBuiltRoadSurfaceWidthM', label: 'Average built road surface width (m)' },
@@ -34,75 +36,58 @@ const ROAD_WIDTH_FIELDS: readonly RoadWidthField[] = [
 
 /** Props for the Road area details card. */
 export interface RoadAreaDetailsCardProps {
-  /** Road section rows owned by the Area calculator tab. */
+  /** Road section rows supplied by the Area calculator tab. */
   readonly sections: readonly RoadSectionRow[];
   /** Road width values shown above the table. */
   readonly widths: RoadWidths;
-  /** Whether the card renders editable controls or read-only values. */
-  readonly mode: AreaCalculatorModel['mode'];
   /** Cutting authority (block mark) options for the table. */
   readonly cuttingAuthorityOptions: readonly RoadSelectOption[];
-  /** Receives the complete next sections array after any table edit. */
-  readonly onSectionsChange: (sections: RoadSectionRow[]) => void;
-  /** Receives the complete next widths object after any width edit. */
-  readonly onWidthsChange: (widths: RoadWidths) => void;
 }
 
 /**
  * Road area details card (issue #1624).
  *
  * Renders the three road width fields and the Road lengths and areas table.
- * Form mode makes the widths editable inputs; read-only mode renders them as
- * summaries through `ReadonlyInput` (D-022) and the table drops every
- * editable control and row action. Width values stay numeric text - `''` is
- * "not entered" and `0` is a value.
+ * Layout follows the first-tab card pattern: a `detail-header-grid` heading and
+ * Carbon `Grid`/`Column` responsive spans, so no card-local column template or
+ * fixed design width is needed.
+ *
+ * The whole card is read-only in this pass. The widths are display values
+ * (D-022 revised): the frame gives the table no width column, so nothing here
+ * can derive them and they arrive with the block payload. The table renders
+ * through `TableResource` with no inputs, row actions or add control, because
+ * road marks are added on the first tab; the editable cell is still to come.
+ * Width values stay numeric text - `''` is "not entered" and `0` is a value.
  */
 const RoadAreaDetailsCard: FC<RoadAreaDetailsCardProps> = ({
   sections,
   widths,
-  mode,
   cuttingAuthorityOptions,
-  onSectionsChange,
-  onWidthsChange,
 }) => {
-  const isReadOnly = mode === 'read-only';
-
   return (
-    <div className="road-area-details-card">
-      <div className="road-area-details-card__header">
-        <h3 className="road-area-details-card__title">Road area details</h3>
-        <p className="road-area-details-card__helper">
-          Use the Road Lengths and Areas table to enter average road surface widths and section
-          lengths
-        </p>
-      </div>
-      <div className="road-area-details-card__widths">
-        {ROAD_WIDTH_FIELDS.map(({ key, label }) => {
-          const id = `road-width-${key}`;
-
-          return isReadOnly ? (
-            <ReadonlyInput key={key} id={id} label={label}>
+    <section className="road-area-details-card" aria-labelledby="road-area-details-heading">
+      <Grid className="detail-header-grid road-area-details-card__header-grid">
+        <Column lg={12} md={8} sm={4} className="road-area-details-card__title-column">
+          <h2 id="road-area-details-heading" className="road-area-details-card__title">
+            Road area details
+          </h2>
+          <p className="road-area-details-card__helper">
+            Use the Road Lengths and Areas table to enter average road surface widths and section
+            lengths
+          </p>
+        </Column>
+      </Grid>
+      <Grid className="road-area-details-card__widths-grid" withRowGap>
+        {ROAD_WIDTH_FIELDS.map(({ key, label }) => (
+          <Column key={key} max={3} xlg={4} lg={5} md={4} sm={4}>
+            <ReadonlyInput id={`road-width-${key}`} label={label}>
               {widths[key] || undefined}
             </ReadonlyInput>
-          ) : (
-            <TextInput
-              key={key}
-              id={id}
-              labelText={label}
-              value={widths[key]}
-              inputMode="decimal"
-              onChange={(event) => onWidthsChange({ ...widths, [key]: event.target.value })}
-            />
-          );
-        })}
-      </div>
-      <RoadSectionsTable
-        rows={sections}
-        mode={mode}
-        cuttingAuthorityOptions={cuttingAuthorityOptions}
-        onChange={onSectionsChange}
-      />
-    </div>
+          </Column>
+        ))}
+      </Grid>
+      <RoadSectionsTable rows={sections} cuttingAuthorityOptions={cuttingAuthorityOptions} />
+    </section>
   );
 };
 

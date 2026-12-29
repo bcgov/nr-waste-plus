@@ -1,4 +1,4 @@
-import { render, screen, within } from '@testing-library/react';
+import { render, screen } from '@testing-library/react';
 import userEvent from '@testing-library/user-event';
 import { useState } from 'react';
 import { describe, expect, it, vi } from 'vitest';
@@ -48,31 +48,34 @@ const Harness = ({
   mode?: 'form' | 'read-only';
 }) => {
   const [rows, setRows] = useState(initialRows);
-  return <BlockAreaDetailsCard rows={rows} mode={mode} onChange={setRows} />;
+  return <BlockAreaDetailsCard initialRows={rows} mode={mode} onChange={setRows} />;
 };
 
 describe('BlockAreaDetailsCard', () => {
   describe('captured labels and controls', () => {
-    it('shouldRenderCapturedLabels_forEachRow', () => {
-      render(<Harness initialRows={[makeRow()]} />);
+    it('shouldRenderCapturedLabels_forTheThreeDesignRows', () => {
+      render(<Harness initialRows={[makeRow({ roadPermitMark: 'RT0001' })]} />);
 
-      expect(screen.getByText('Starting area from FTA (ha)')).toBeTruthy();
+      // Row 1.
+      expect(screen.getAllByText('Starting area from FTA (ha)').length).toBeGreaterThanOrEqual(1);
       expect(screen.getByText('Primary mark')).toBeTruthy();
-      expect(screen.getByText('Road permit mark')).toBeTruthy();
+      // Row 2 (Figma 174:35620) - both read-only.
+      expect(screen.getByText('Road permit timber mark')).toBeTruthy();
       expect(screen.getByText('Net waste area (ha)')).toBeTruthy();
+      // Row 3 (Figma 161:26463) - the card's only free inputs.
       expect(screen.getByText('Total reserve and retention areas (ha)')).toBeTruthy();
       expect(screen.getByText('Total NP areas (excluding road NP areas) (ha)')).toBeTruthy();
       expect(screen.getByText('Additional areas with waste present (ha)')).toBeTruthy();
     });
 
-    it('shouldRenderOnlyLabelledInputs_whenTheDesignThirdInputHasNoLabel', () => {
+    it('shouldRenderEditableInputs_forTheStartingAreaAndBlockAreas_only', () => {
       render(<Harness initialRows={[makeRow()]} />);
 
-      // Starting area plus the four labelled area fields; the design's third
-      // area input is omitted until #1623 provides a label.
-      expect(screen.getAllByRole('textbox')).toHaveLength(5);
+      // Starting area value + the three block-level area fields. Net/Gross is a
+      // select (combobox); the road permit mark and net waste area are read-only
+      // values, so neither is a textbox.
+      expect(screen.getAllByRole('textbox')).toHaveLength(4);
       expect(screen.getByRole('textbox', { name: 'Starting area from FTA (ha)' })).toBeTruthy();
-      expect(screen.getByRole('textbox', { name: 'Net waste area (ha)' })).toBeTruthy();
       expect(
         screen.getByRole('textbox', { name: 'Total reserve and retention areas (ha)' }),
       ).toBeTruthy();
@@ -82,19 +85,69 @@ describe('BlockAreaDetailsCard', () => {
       expect(
         screen.getByRole('textbox', { name: 'Additional areas with waste present (ha)' }),
       ).toBeTruthy();
+      expect(screen.queryByRole('textbox', { name: 'Road permit timber mark' })).toBeNull();
+      expect(screen.queryByRole('textbox', { name: 'Net waste area (ha)' })).toBeNull();
     });
 
     it('shouldRenderNetAndGrossOptions_forTheStartingAreaType', async () => {
       const user = userEvent.setup();
       render(<Harness initialRows={[makeRow()]} />);
 
-      const typeSelect = screen.getByRole('combobox', { name: 'Starting area type' });
+      // Net/Gross lives inside the Starting area from FTA (ha) combo (no separate label).
+      const typeSelect = screen.getByRole('combobox', { name: 'Starting area basis' });
       expect(Array.from((typeSelect as HTMLSelectElement).options).map(({ text }) => text)).toEqual(
-        ['Select', 'Net', 'Gross'],
+        ['Net', 'Gross'],
       );
 
       await user.selectOptions(typeSelect, 'GROSS');
       expect((typeSelect as HTMLSelectElement).value).toBe('GROSS');
+    });
+
+    it('shouldGlueTheBasisSelectorToTheValueUnderOneLabel', () => {
+      render(<Harness initialRows={[makeRow()]} />);
+
+      const label = screen.getByText('Starting area from FTA (ha)');
+      const input = screen.getByRole('textbox', { name: 'Starting area from FTA (ha)' });
+
+      // The design gives the combo one visible label, associated with the value.
+      expect(label.tagName).toBe('LABEL');
+      expect(label.getAttribute('for')).toBe(input.id);
+      // Neither control repeats it: the basis label is accessible-only.
+      expect(screen.getAllByText('Starting area from FTA (ha)')).toHaveLength(1);
+    });
+
+    it('shouldRenderThreeFixedRows_notOneRowPerMark', () => {
+      const { container } = render(
+        <Harness
+          initialRows={[
+            makeRow({ id: 'row-1', markLabel: '75/1AD', roadPermitMark: 'RT0001' }),
+            makeRow({ id: 'row-2', markLabel: '75/2AD' }),
+          ]}
+        />,
+      );
+
+      // Figma 161:26449 has exactly three rows regardless of how many marks the
+      // block has, so a second mark adds no row and no "Secondary mark" label.
+      expect(
+        container.querySelectorAll(
+          '.block-area-details-card__summary-grid, .block-area-details-card__road-permit-grid, .block-area-details-card__block-area-grid',
+        ),
+      ).toHaveLength(3);
+      expect(screen.getByText('Primary mark')).toBeTruthy();
+      expect(screen.queryByText('Secondary mark')).toBeNull();
+      expect(screen.getAllByText('75/1AD')).toHaveLength(1);
+    });
+
+    it('shouldOmitTheRoadPermitRow_whenNoMarkCarriesARoadPermit', () => {
+      const { container } = render(<Harness initialRows={[makeRow()]} />);
+
+      // The contract has no road-permit linkage yet, so the row stays hidden
+      // rather than rendering two placeholder fields.
+      expect(container.querySelectorAll('.block-area-details-card__road-permit-grid')).toHaveLength(
+        0,
+      );
+      expect(screen.queryByText('Road permit timber mark')).toBeNull();
+      expect(screen.queryByText('Net waste area (ha)')).toBeNull();
     });
   });
 
@@ -143,16 +196,16 @@ describe('BlockAreaDetailsCard', () => {
       render(
         <Harness
           initialRows={[
-            makeRow({ id: 'row-1', markLabel: 'TM-A' }),
-            makeRow({ id: 'row-2', markLabel: 'TM-B', warnings: ['FTA_NO_DATA', 'Check area'] }),
+            makeRow({ id: 'row-1', markLabel: 'TM-A', warnings: ['FTA_NO_DATA', 'Check area'] }),
+            makeRow({ id: 'row-2', markLabel: 'TM-B' }),
           ]}
         />,
       );
 
+      // Single-card layout shows the primary (first) row.
       expect(screen.getAllByText(FTA_NO_DATA_MESSAGE)).toHaveLength(1);
-      const affectedRow = screen.getByRole('region', { name: 'Block area details for TM-B' });
-      expect(within(affectedRow).getByText(FTA_NO_DATA_MESSAGE)).toBeTruthy();
-      expect(within(affectedRow).getByText('Check area')).toBeTruthy();
+      expect(screen.getByText(FTA_NO_DATA_MESSAGE)).toBeTruthy();
+      expect(screen.getByText('Check area')).toBeTruthy();
       expect(screen.queryByText('FTA_NO_DATA')).toBeNull();
     });
 
@@ -161,7 +214,11 @@ describe('BlockAreaDetailsCard', () => {
 
       expect(screen.getByText(FTA_NO_DATA_MESSAGE)).toBeTruthy();
       expect(
-        (screen.getByRole('textbox', { name: 'Net waste area (ha)' }) as HTMLInputElement).value,
+        (
+          screen.getByRole('textbox', {
+            name: 'Total reserve and retention areas (ha)',
+          }) as HTMLInputElement
+        ).value,
       ).toBe('');
     });
 
@@ -177,7 +234,7 @@ describe('BlockAreaDetailsCard', () => {
       const user = userEvent.setup();
       render(<Harness initialRows={[makeRow()]} />);
 
-      const input = screen.getByRole('textbox', { name: 'Net waste area (ha)' });
+      const input = screen.getByRole('textbox', { name: 'Total reserve and retention areas (ha)' });
       await user.type(input, 'abc');
 
       expect((input as HTMLInputElement).value).toBe('abc');
@@ -188,7 +245,7 @@ describe('BlockAreaDetailsCard', () => {
       const user = userEvent.setup();
       render(<Harness initialRows={[makeRow()]} />);
 
-      const input = screen.getByRole('textbox', { name: 'Net waste area (ha)' });
+      const input = screen.getByRole('textbox', { name: 'Total reserve and retention areas (ha)' });
       await user.type(input, '1.2345');
 
       expect((input as HTMLInputElement).value).toBe('1.2345');
@@ -199,7 +256,10 @@ describe('BlockAreaDetailsCard', () => {
       const user = userEvent.setup();
       render(<Harness initialRows={[makeRow()]} />);
 
-      await user.type(screen.getByRole('textbox', { name: 'Net waste area (ha)' }), '0.125');
+      await user.type(
+        screen.getByRole('textbox', { name: 'Total reserve and retention areas (ha)' }),
+        '0.125',
+      );
 
       expect(screen.queryByText('Use at most three decimals.')).toBeNull();
       expect(screen.queryByText('Enter at least 0.01.')).toBeNull();
@@ -209,7 +269,7 @@ describe('BlockAreaDetailsCard', () => {
       const user = userEvent.setup();
       render(<Harness initialRows={[makeRow()]} />);
 
-      const input = screen.getByRole('textbox', { name: 'Net waste area (ha)' });
+      const input = screen.getByRole('textbox', { name: 'Total reserve and retention areas (ha)' });
       await user.type(input, '0');
 
       expect((input as HTMLInputElement).value).toBe('0');
@@ -220,7 +280,7 @@ describe('BlockAreaDetailsCard', () => {
       const user = userEvent.setup();
       render(<Harness initialRows={[makeRow()]} />);
 
-      const input = screen.getByRole('textbox', { name: 'Net waste area (ha)' });
+      const input = screen.getByRole('textbox', { name: 'Total reserve and retention areas (ha)' });
       await user.type(input, '0.001');
 
       expect((input as HTMLInputElement).value).toBe('0.001');
@@ -245,6 +305,7 @@ describe('BlockAreaDetailsCard', () => {
             makeRow({
               startingAreaHa: '12.5',
               startingAreaType: 'NET',
+              roadPermitMark: 'RT0001',
               netWasteAreaHa: '9.5',
               totalReserveAndRetentionAreaHa: '1.25',
               source: 'FTA_PREFILL',
@@ -258,11 +319,13 @@ describe('BlockAreaDetailsCard', () => {
       expect(screen.getByText('1.25')).toBeTruthy();
       expect(screen.getByText('FTA prefill')).toBeTruthy();
 
-      // The option menu renders as a read-only dropdown: still visible, but it
-      // cannot be opened or changed and carries no change handler. Text values
-      // render through ReadonlyInput, so there is no editable control at all.
-      const typeSelect = screen.getByRole('combobox', { name: 'Starting area type' });
-      expect(typeSelect.getAttribute('aria-readonly')).toBe('true');
+      // The summary row mirrors the form: primary mark plus the combo's basis,
+      // which read-only mode previously dropped.
+      expect(screen.getByText('Primary mark')).toBeTruthy();
+      expect(screen.getByText('Net')).toBeTruthy();
+
+      // Read-only mode renders text values (ReadonlyInput), not editable controls.
+      expect(screen.queryByRole('combobox', { name: 'Starting area type' })).toBeNull();
       expect(screen.queryByRole('textbox')).toBeNull();
       expect(screen.queryByRole('spinbutton')).toBeNull();
       expect(screen.queryByRole('checkbox')).toBeNull();
@@ -277,8 +340,10 @@ describe('BlockAreaDetailsCard', () => {
     it('shouldRenderThePlaceholder_forEveryEmptyValue_neverACoercedZero', () => {
       render(<Harness mode="read-only" initialRows={[makeRow()]} />);
 
-      // Starting area, road permit mark and the four area fields are empty.
-      expect(screen.getAllByText('--')).toHaveLength(6);
+      // Nothing entered, so the combo's basis and value plus the three
+      // block-level areas all fall back to the placeholder. The road permit row
+      // is absent because no mark carries one.
+      expect(screen.getAllByText('--')).toHaveLength(5);
       expect(screen.queryByText('0')).toBeNull();
     });
   });
@@ -287,7 +352,7 @@ describe('BlockAreaDetailsCard', () => {
     it('shouldReceiveTheCompleteNextRows_whenAValueIsEdited', async () => {
       const user = userEvent.setup();
       const onChange = vi.fn();
-      render(<BlockAreaDetailsCard rows={[makeRow()]} mode="form" onChange={onChange} />);
+      render(<BlockAreaDetailsCard initialRows={[makeRow()]} mode="form" onChange={onChange} />);
 
       await user.type(screen.getByRole('textbox', { name: 'Starting area from FTA (ha)' }), '7');
 

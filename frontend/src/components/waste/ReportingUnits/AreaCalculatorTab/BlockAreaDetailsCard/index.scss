@@ -1,39 +1,101 @@
 @use '@carbon/react/scss/spacing' as *;
-@use '@carbon/react/scss/theme' as *;
-@use '@carbon/react/scss/type';
+@use '@carbon/type';
+@use '@carbon/styles/scss/border-radius' as *;
 
 .block-area-details-card {
   display: flex;
   flex-direction: column;
   gap: $spacing-06;
+  padding: $spacing-07;
+  border: 1px solid var(--cds-border-subtle-01);
+  border-radius: $border-radius-08;
+  background-color: var(--cds-background);
 
-  &__row {
-    border: 1px solid $border-subtle-01;
+  // The form twin wraps its grids in a real <form> (first-tab editable card);
+  // the card's vertical rhythm continues through that element.
+  &__form {
     display: flex;
     flex-direction: column;
-    gap: $spacing-05;
-    padding: $spacing-05;
+    gap: $spacing-06;
   }
 
-  &__starting-area {
-    align-items: flex-end;
+  &__title-column {
     display: flex;
-    flex-wrap: wrap;
-    gap: $spacing-03;
+    flex-direction: column;
+    gap: $spacing-02;
   }
 
-  &__starting-area-input {
-    flex: 1 1 16rem;
+  &__title {
+    @include type.type-style('heading-01');
+    margin: 0;
+    color: var(--cds-text-primary);
+    font-weight: 700;
   }
 
-  &__starting-area-type {
-    flex: 0 0 8rem;
+  &__helper {
+    @include type.type-style('label-01');
+    margin: 0;
+    color: var(--cds-text-secondary);
   }
 
-  &__fields {
-    display: grid;
-    gap: $spacing-05;
-    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  // Responsive widths ride the Column breakpoint spans (first-tab pattern), so
+  // the grids carry no column template of their own. The start gutter is
+  // neutralised like the first-tab editable grids so the first field lines up
+  // with the card's content edge; wrapped rows use the Grid's `withRowGap`.
+  &__summary-grid,
+  &__road-permit-grid,
+  &__block-area-grid {
+    --cds-grid-gutter-start: 0;
+  }
+
+  // Figma 149:35487: the Net/Gross selector is the left half of the starting-area
+  // field, so one label sits above both controls instead of each carrying its own.
+  &__combo {
+    display: flex;
+    flex-direction: column;
+    gap: $spacing-02;
+  }
+
+  &__combo-label {
+    @include type.type-style('label-01');
+    color: var(--cds-text-primary);
+  }
+
+  &__combo-row {
+    display: flex;
+    align-items: flex-start;
+    gap: $spacing-01;
+    max-width: 15rem;
+  }
+
+  // The design pins the selector at 88px, but Carbon reserves 2rem of trailing
+  // inline padding for the chevron on top of 1rem leading, so 88px truncates
+  // "Gross". Size it to its longest option with a floor, and let the value take
+  // the rest of the field.
+  &__combo-row .cds--select {
+    flex: 0 0 max-content;
+    min-inline-size: 6rem;
+  }
+
+  &__combo-row .cds--text-input-wrapper {
+    min-width: 0;
+    flex: 1 1 auto;
+  }
+
+  // The read-only combo cells are named by the group label, so `ReadonlyInput`'s
+  // own emptied label row must not reserve that height a second time.
+  &__combo-row .card-item-label {
+    min-block-size: 0;
+  }
+
+  &__prefill {
+    margin-top: $spacing-03;
+  }
+
+  &__empty {
+    @include type.type-style('body-01');
+    color: var(--cds-text-secondary);
+    margin: 0;
   }
 
   &__warning {
@@ -42,7 +104,7 @@
 
   &__warning-list {
     @include type.type-style('label-01');
-    color: $text-error;
+    color: var(--cds-text-error);
     display: flex;
     flex-direction: column;
     gap: $spacing-02;

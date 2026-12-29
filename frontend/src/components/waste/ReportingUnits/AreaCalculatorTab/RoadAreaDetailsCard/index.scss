@@ -1,33 +1,45 @@
 @use '@carbon/react/scss/spacing' as *;
-@use '@carbon/react/scss/theme' as *;
-@use '@carbon/react/scss/type';
+@use '@carbon/type';
+@use '@carbon/styles/scss/border-radius' as *;
 
 .road-area-details-card {
+  // Keep Carbon's DataTable header and pagination on the same white surface as
+  // the surrounding card and the first-tab cards.
+  --cds-layer: var(--cds-background);
+  --cds-layer-accent: var(--cds-background);
+
   display: flex;
   flex-direction: column;
-  gap: $spacing-05;
+  gap: $spacing-06;
+  padding: $spacing-07;
+  border: 1px solid var(--cds-border-subtle-01);
+  border-radius: $border-radius-08;
+  background-color: var(--cds-background);
 
-  &__header {
+  &__title-column {
     display: flex;
     flex-direction: column;
     gap: $spacing-02;
   }
 
   &__title {
-    @include type.type-style('heading-04');
+    @include type.type-style('heading-01');
     margin: 0;
+    color: var(--cds-text-primary);
+    font-weight: 700;
   }
 
   &__helper {
-    @include type.type-style('body-01');
-    color: $text-secondary;
+    @include type.type-style('label-01');
     margin: 0;
+    color: var(--cds-text-secondary);
   }
 
-  &__widths {
-    display: grid;
-    gap: $spacing-05;
-    grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr));
+  // Responsive widths ride the Column breakpoint spans (first-tab pattern), so
+  // the grid carries no column template of its own; the start gutter is
+  // neutralised like the first-tab editable grids.
+  &__widths-grid {
+    --cds-grid-gutter-start: 0;
   }
 }
 
@@ -38,28 +50,45 @@
   flex-direction: column;
   gap: $spacing-03;
 
-  &__container {
-    overflow-x: auto;
-  }
-
-  &__cell--wide {
-    min-width: $spacing-13;
-  }
-
-  &__actions {
-    align-items: center;
+  // Figma 161:25119: the data table header is its own tinted band above the
+  // table, because TableResource renders no caption of its own.
+  &__header {
     display: flex;
-    gap: $spacing-02;
+    flex-direction: column;
+    gap: $spacing-01;
+    padding: $spacing-05;
+    border-radius: $border-radius-04 $border-radius-04 0 0;
+    background-color: var(--cds-layer-01);
   }
 
+  &__title {
+    @include type.type-style('heading-01');
+    margin: 0;
+    color: var(--cds-text-primary);
+    font-weight: 700;
+  }
+
+  &__description {
+    @include type.type-style('label-01');
+    margin: 0;
+    color: var(--cds-text-secondary);
+  }
+
+  .cds--data-table thead th {
+    @include type.type-style('heading-compact-01');
+    background-color: var(--cds-background);
+    border-bottom: 1px solid var(--cds-border-subtle-01);
+    color: var(--cds-text-primary);
+  }
+
+  .cds--data-table tbody tr td,
+  .cds--data-table tbody tr th {
+    border-bottom: 1px solid var(--cds-border-subtle-01);
+  }
+
+  // The derived length is numeric, so its digits stay aligned down the column.
   &__length {
     @include type.type-style('body-compact-01');
     font-variant-numeric: tabular-nums;
-  }
-
-  &__empty {
-    @include type.type-style('body-compact-01');
-    color: $text-secondary;
-    margin: 0;
   }
 }

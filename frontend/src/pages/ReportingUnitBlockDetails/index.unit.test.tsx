@@ -497,8 +497,9 @@ describe('ReportingUnitBlockDetailsPage', () => {
       // actually shown and renders read-only mode for a SUBMITTED block.
       const areaPanel = screen.getByRole('tabpanel', { name: 'Area calculator' });
       expect(areaPanel.hasAttribute('hidden')).toBe(false);
-      expect(within(areaPanel).getByText('Read only')).toBeTruthy();
-      expect(within(areaPanel).queryByText('Editable')).toBeNull();
+      // Row 8 removed the mode tag; read-only is proven by absence of editable controls.
+      expect(within(areaPanel).queryByRole('textbox')).toBeNull();
+      expect(within(areaPanel).queryByRole('button', { name: 'Add road section' })).toBeNull();
     });
   });
 
@@ -511,7 +512,7 @@ describe('ReportingUnitBlockDetailsPage', () => {
       expect(
         screen.getByRole('tab', { name: 'Area calculator' }).getAttribute('aria-selected'),
       ).toBe('true');
-      expect(screen.getByRole('heading', { level: 2, name: 'Area calculator' })).toBeTruthy();
+      // Row 8: duplicate tab heading removed; card titles are rendered inside the tab.
 
       await user.click(screen.getByRole('tab', { name: 'Block details' }));
       await user.click(screen.getByRole('button', { name: 'View volume details' }));
@@ -540,9 +541,13 @@ describe('ReportingUnitBlockDetailsPage', () => {
 
       expect(
         within(panel)
-          .getAllByRole('heading', { level: 3 })
-          .map((heading) => heading.textContent),
-      ).toEqual(['Block area details', 'Road area details', 'Total']);
+          .getAllByRole('heading', { level: 2 })
+          .map((heading) => heading.textContent)
+          .filter((name) => name === 'Block area details' || name === 'Road area details'),
+      ).toEqual(['Block area details', 'Road area details']);
+      expect(within(panel).getByTestId('area-calculator-total').textContent).toContain(
+        'Total net waste area:',
+      );
     });
 
     it('shouldRenderBothHelperCopies_andNoFooterInsideTheTab', async () => {
@@ -570,26 +575,28 @@ describe('ReportingUnitBlockDetailsPage', () => {
 
       const { panel } = await openAreaCalculatorTab();
 
-      expect(within(panel).getByTestId('card-item-content-area-calculator-total').textContent).toBe(
-        '99',
+      expect(within(panel).getByTestId('area-calculator-total').textContent).toBe(
+        'Total net waste area: 99 ha',
       );
-      expect(within(panel).getByText('Advisory')).toBeTruthy();
-      expect(
-        within(panel).getByText('Value is calculated and may change after save.'),
-      ).toBeTruthy();
     });
 
     it('shouldRecomputeFromRowNetWasteValues_afterAnEdit', async () => {
       mockBlockQuery({ data: blockDataWithTotal });
 
       const { user, panel } = await openAreaCalculatorTab();
-      const netWasteInputs = within(panel).getAllByRole('textbox', { name: 'Net waste area (ha)' });
 
-      await user.clear(netWasteInputs[0]);
-      await user.type(netWasteInputs[0], '3');
+      // Figma 174:35593 renders net waste area read-only, so it is not an input.
+      expect(within(panel).queryByRole('textbox', { name: 'Net waste area (ha)' })).toBeNull();
 
-      expect(within(panel).getByTestId('card-item-content-area-calculator-total').textContent).toBe(
+      // Any row edit makes the rows diverge, and the total then sums the seeded
+      // per-mark values (1.5 + 2), including the secondary mark the card omits.
+      await user.type(
+        within(panel).getByRole('textbox', { name: 'Starting area from FTA (ha)' }),
         '5',
+      );
+
+      expect(within(panel).getByTestId('area-calculator-total').textContent).toBe(
+        'Total net waste area: 3.5 ha',
       );
     });
 
@@ -611,8 +618,8 @@ describe('ReportingUnitBlockDetailsPage', () => {
         '5',
       );
 
-      expect(within(panel).getByTestId('card-item-content-area-calculator-total').textContent).toBe(
-        '0.3',
+      expect(within(panel).getByTestId('area-calculator-total').textContent).toBe(
+        'Total net waste area: 0.3 ha',
       );
     });
 
@@ -630,8 +637,8 @@ describe('ReportingUnitBlockDetailsPage', () => {
       const { panel } = await openAreaCalculatorTab();
 
       // Zero is a real total, never rendered as absent.
-      expect(within(panel).getByTestId('card-item-content-area-calculator-total').textContent).toBe(
-        '0',
+      expect(within(panel).getByTestId('area-calculator-total').textContent).toBe(
+        'Total net waste area: 0 ha',
       );
     });
 
@@ -648,10 +655,9 @@ describe('ReportingUnitBlockDetailsPage', () => {
 
       const { panel } = await openAreaCalculatorTab();
 
-      expect(within(panel).getByTestId('card-item-content-area-calculator-total').textContent).toBe(
-        '-',
+      expect(within(panel).getByTestId('area-calculator-total').textContent).toBe(
+        'Total net waste area: - ha',
       );
-      expect(within(panel).getByText('Advisory')).toBeTruthy();
     });
 
     it('shouldReseedTheAreaCalculator_whenTheRouteMovesToAnotherBlock', async () => {
@@ -692,7 +698,9 @@ describe('ReportingUnitBlockDetailsPage', () => {
         (screen.getByRole('textbox', { name: 'Starting area from FTA (ha)' }) as HTMLInputElement)
           .value,
       ).toBe('');
-      expect(screen.getByTestId('card-item-content-area-calculator-total').textContent).toBe('8');
+      expect(screen.getByTestId('area-calculator-total').textContent).toBe(
+        'Total net waste area: 8 ha',
+      );
     });
 
     it('shouldRenderDash_whenARecomputedRowHasNoNetWasteValue', async () => {
@@ -708,8 +716,8 @@ describe('ReportingUnitBlockDetailsPage', () => {
       });
 
       const { user, panel } = await openAreaCalculatorTab();
-      expect(within(panel).getByTestId('card-item-content-area-calculator-total').textContent).toBe(
-        '1.23',
+      expect(within(panel).getByTestId('area-calculator-total').textContent).toBe(
+        'Total net waste area: 1.23 ha',
       );
 
       // Any edit switches to the frontend sum; an empty row value is never
@@ -719,8 +727,8 @@ describe('ReportingUnitBlockDetailsPage', () => {
         '5',
       );
 
-      expect(within(panel).getByTestId('card-item-content-area-calculator-total').textContent).toBe(
-        '-',
+      expect(within(panel).getByTestId('area-calculator-total').textContent).toBe(
+        'Total net waste area: - ha',
       );
     });
   });
