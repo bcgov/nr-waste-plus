@@ -21,7 +21,7 @@ jobs:
       - name: Calculate the deployment number
         id: calculate
         # Full PR number, matching the backend host; see pr-open.yml.
-        run: echo "url=${{ github.event.number }}" >> $GITHUB_OUTPUT
+        run: echo "url=${{ github.event.number }}" >> "$GITHUB_OUTPUT"
 
   validate:
     name: Validate PR
