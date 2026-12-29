@@ -10,6 +10,26 @@
         "org.cyclonedx:cyclonedx-core-java"
       ],
       "allowedVersions": "<=13.1.0"
+    },
+    {
+      "matchDatasources": ["maven"],
+      "registryUrls": [
+        "https://maven-central.storage-download.googleapis.com/maven2/"
+      ]
+    }
+  ],
+  "hostRules": [
+    {
+      "hostType": "maven",
+      "matchHost": "repo.maven.apache.org",
+      "concurrentRequestLimit": 1,
+      "maxRequestsPerSecond": 2
+    },
+    {
+      "hostType": "maven",
+      "matchHost": "maven-central.storage-download.googleapis.com",
+      "concurrentRequestLimit": 1,
+      "maxRequestsPerSecond": 2
     }
   ]
 }
