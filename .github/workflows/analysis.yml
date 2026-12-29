@@ -103,12 +103,13 @@ jobs:
       - name: Locate SARIF file
         id: locate
         run: |
-          sarif_file=$(ls ${{ github.workspace }}/cve-lite-scan-*.sarif 2>/dev/null | head -1)
-          if [ -z "$sarif_file" ]; then
-            echo "::error::No SARIF file found in ${{ github.workspace }}"
+          shopt -s nullglob
+          sarif_files=("$GITHUB_WORKSPACE"/cve-lite-scan-*.sarif)
+          if [ "${#sarif_files[@]}" -eq 0 ]; then
+            echo "::error::No SARIF file found in $GITHUB_WORKSPACE"
             exit 1
           fi
-          echo "path=$sarif_file" >> $GITHUB_OUTPUT
+          echo "path=${sarif_files[0]}" >> "$GITHUB_OUTPUT"
       - name: Fix SARIF artifact paths to include folder prefix
         run: |
           FILE="${{ steps.locate.outputs.path }}"
