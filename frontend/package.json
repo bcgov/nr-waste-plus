@@ -76,7 +76,7 @@
     "@types/react-dom": "^19.2.3",
     "@vitejs/plugin-react": "^6.0.0",
     "@vitest/coverage-v8": "^5.0.0",
-    "@vitest/eslint-plugin": "1.6.27",
+    "@vitest/eslint-plugin": "1.6.29",
     "axe-playwright": "^2.2.2",
     "cross-env": "^10.1.0",
     "dotenv-cli": "^11.0.0",
